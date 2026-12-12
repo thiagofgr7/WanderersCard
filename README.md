@@ -1,25 +1,23 @@
 # WanderersCard
 
-Aplicativo Android de fichas automatizadas para o sistema autoral Wanderers RPG. A primeira versão será voltada aos jogadores e priorizará a criação e o acompanhamento de personagens.
+App Android local de fichas automatizadas para Wanderers RPG.
 
-## Estado do projeto
+## Estado
 
-Em planejamento. As regras e fichas de referência estão na raiz do repositório. A definição do MVP será feita a partir desses materiais.
+Primeiro protótipo Android em construção. Ele já reúne navegação, ficha local, cálculos básicos, rolagens, pesquisa do livro offline e preferências de acessibilidade. Ainda não foi compilado ou executado em emulador. Requisitos completos e instruções permanentes para as conversas do projeto estão em [PROJECT_BRIEF.md](PROJECT_BRIEF.md); leia também [AGENTS.md](AGENTS.md).
 
-## Tecnologias iniciais
+## Tecnologias
 
-- Kotlin
-- Android nativo com Jetpack Compose e Material 3
-- ViewModel, StateFlow e coroutines para estado e operações assíncronas
-- Room para persistência local
-- Gradle com Kotlin DSL
+- Kotlin + Jetpack Compose + Material 3.
+- Armazenamento em arquivo JSON privado do app, sem serviços remotos; o mesmo formato permite exportar/importar fichas em texto.
+- Livro e índice de busca offline empacotados no app.
+- Android Gradle Plugin 9.5.3, Gradle 9.6.0, Compose Compiler plugin 2.2.10 e Compose BOM 2026.12.00. O AGP 9.5 integra suporte a Kotlin.
 
-A decisão e seus limites estão em [docs/TECNOLOGIAS.md](docs/TECNOLOGIAS.md). A arquitetura pode ser ajustada quando os fluxos e cálculos das fichas forem mapeados.
+## Materiais
 
-## Documentação e histórico
+Os PDFs e planilhas ficam em [docs/references](docs/references). O livro também está nos assets para consulta sem rede. A cada alteração, atualize `CHANGELOG.md` e a documentação afetada.
 
-Toda alteração de código, regra, configuração ou documentação deve atualizar o `CHANGELOG.md` na mesma mudança. Decisões técnicas relevantes serão registradas em `docs/`.
+## Abrir no Android Studio
 
-## Materiais de referência
+Abra a pasta do projeto no Android Studio, instale o SDK indicado pelo Gradle se solicitado, sincronize e inicie um emulador. Instruções detalhadas serão mantidas em [docs/TESTE_ANDROID.md](docs/TESTE_ANDROID.md).
 
-Os PDFs e planilhas incluídos neste repositório são materiais de referência do sistema e das fichas. Antes de implementar qualquer cálculo, as regras devem ser conferidas nesses materiais e eventuais ambiguidades registradas para decisão.

@@ -7,3 +7,4 @@ Toda alteração deve atualizar `CHANGELOG.md` no mesmo conjunto de mudanças. A
 ## Regras do sistema
 
 Antes de implementar um cálculo, identifique a regra nos materiais de referência e registre exemplos e ambiguidades. Não deduza silenciosamente uma fórmula a partir de uma ficha preenchida.
+

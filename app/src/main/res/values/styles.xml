@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.WanderersCard" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#15130F</item>
+        <item name="android:navigationBarColor">#15130F</item>
+        <item name="android:colorAccent">#E8782E</item>
+    </style>
+</resources>
+
