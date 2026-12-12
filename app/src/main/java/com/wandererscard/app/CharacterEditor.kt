@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +22,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.wandererscard.app.domain.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 
 private val SHEET_SECTIONS = listOf("Atributos", "Perícias", "Poderes", "Elementais", "Itens", "Complicações", "Anotações", "Combate", "Dados")
 
@@ -32,18 +35,28 @@ fun EditorScreen(sheet: CharacterSheet, animations: Boolean, sound: Boolean, onC
     var dialog by remember { mutableStateOf("") }
     var selectedIndex by remember { mutableIntStateOf(-1) }
     var result by remember { mutableStateOf("") }
+    var diceFace by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let {
         runCatching { context.contentResolver.takePersistableUriPermission(it, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         onChange(sheet.copy(photoUri = it.toString()))
     } }
+    LaunchedEffect(result, animations) {
+        if (result.isNotBlank() && animations) {
+            repeat(8) {
+                diceFace = Random.nextInt(1, 21)
+                delay(55)
+            }
+            diceFace = 0
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         ScrollableTabRow(selectedTabIndex = section, edgePadding = 10.dp) {
             SHEET_SECTIONS.forEachIndexed { index, label -> Tab(section == index, { section = index }, text = { Text(label) }) }
         }
         when (section) {
             0 -> AttributesSection(sheet, onChange, onExport) { photoPicker.launch(arrayOf("image/*")) }
-            1 -> SkillsSection(sheet, onChange) { result = it }
+            1 -> SkillsSection(sheet, onChange) { result = it; playDiceSound(sound) }
             2 -> FeatureListSection("Poderes", "Poderes de Classe, Caminho, Andarilho ou Elementais.", sheet.powers,
                 { dialog = "power"; selectedIndex = -1 }, { onAddFromBook(LibraryTarget.POWER) },
                 { selectedIndex = it; dialog = "power" }, { i -> onChange(sheet.copy(powers = sheet.powers.filterIndexed { index, _ -> index != i })) })
@@ -57,7 +70,7 @@ fun EditorScreen(sheet: CharacterSheet, animations: Boolean, sound: Boolean, onC
                 { i -> onChange(sheet.copy(complications = sheet.complications.filterIndexed { index, _ -> index != i })) }, bookAvailable = false)
             6 -> NotesSection(sheet, onChange)
             7 -> CombatSection(sheet, { dialog = "attack"; selectedIndex = -1 }, { selectedIndex = it; dialog = "attack" },
-                { i -> onChange(sheet.copy(attacks = sheet.attacks.filterIndexed { index, _ -> index != i })) }) { result = it }
+                { i -> onChange(sheet.copy(attacks = sheet.attacks.filterIndexed { index, _ -> index != i })) }) { result = it; playDiceSound(sound) }
             else -> RollerScreen(animations, sound)
         }
     }
@@ -80,7 +93,14 @@ fun EditorScreen(sheet: CharacterSheet, animations: Boolean, sound: Boolean, onC
             onChange(if (selectedIndex < 0) sheet.copy(attacks = sheet.attacks + attack) else sheet.copy(attacks = sheet.attacks.updated(selectedIndex, attack))); dialog = ""
         }
     }
-    if (result.isNotBlank()) AlertDialog(onDismissRequest = { result = "" }, title = { Text("Resultado") }, text = { Text(result) }, confirmButton = { TextButton(onClick = { result = "" }) { Text("Fechar") } })
+    if (result.isNotBlank()) AlertDialog(onDismissRequest = { result = "" }, title = { Text("Resultado") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (animations) AnimatedContent(targetState = diceFace, label = "skillDice") { face ->
+                Text(if (face == 0) "⚄" else "⚄ $face", style = MaterialTheme.typography.headlineMedium)
+            }
+            Text(result)
+        }
+    }, confirmButton = { TextButton(onClick = { result = "" }) { Text("Fechar") } })
 }
 
 @Composable

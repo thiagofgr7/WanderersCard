@@ -69,10 +69,19 @@ fun FeatureListSection(title: String, subtitle: String, entries: List<FeatureEnt
 @Composable
 fun InventorySection(sheet: CharacterSheet, onAdd: () -> Unit, onEdit: (Int) -> Unit, onDelete: (Int) -> Unit) {
     val used = sheet.inventory.sumOf { it.spaces }
+    val levels = listOf(0, 1, 3, 6, 10)
+    val levelSummary = levels.joinToString(" · ") { level ->
+        val count = sheet.inventory.count { if (level == 0) it.level <= 0 else it.level == level }
+        val limit = if (level == 0) "∞" else sheet.itemLimit(level).toString()
+        "N$level $count/$limit"
+    }
+    val exceedsLevelLimit = levels.any { level ->
+        level > 0 && sheet.inventory.count { it.level == level } > sheet.itemLimit(level)
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Inventário", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Espaços: $used / ${sheet.maxSpaces()}${if (sheet.isOverloaded()) " · Sobrecarregado" else ""}")
-        Text("Limites por nível: N0 ∞ · N1 ${sheet.itemLimit(1)} · N3 ${sheet.itemLimit(3)} · N6 ${sheet.itemLimit(6)} · N10 ${sheet.itemLimit(10)}")
+        Text("Itens por nível: $levelSummary", color = if (exceedsLevelLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("+ Adicionar item") }
         sheet.inventory.forEachIndexed { i, item -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
             Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

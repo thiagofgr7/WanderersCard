@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
@@ -27,6 +29,7 @@ import com.wandererscard.app.domain.DiceEngine
 import com.wandererscard.app.domain.Element
 import com.wandererscard.app.domain.FeatureEntry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import kotlin.random.Random
@@ -124,6 +127,19 @@ fun RollerScreen(animations: Boolean, sound: Boolean) {
     var keepText by remember { mutableStateOf("1") }
     var result by remember { mutableStateOf("") }
     var face by remember { mutableIntStateOf(0) }
+    var rolling by remember { mutableStateOf(false) }
+    LaunchedEffect(result, animations) {
+        if (!animations) { rolling = false; return@LaunchedEffect }
+        if (result.isNotBlank() && rolling) {
+            val finalFace = face
+            repeat(9) {
+                face = Random.nextInt(1, 21)
+                delay(55)
+            }
+            face = finalFace
+            rolling = false
+        }
+    }
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Rolagens customizadas", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Escolha dados diferentes, some tudo ou mantenha apenas alguns resultados.")
@@ -155,12 +171,25 @@ fun RollerScreen(animations: Boolean, sound: Boolean) {
                 }
                 result = "${chosen.joinToString(" + ")} = ${chosen.sum()}"
                 face = chosen.sum()
-                if (sound) runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 60).apply { startTone(ToneGenerator.TONE_PROP_BEEP, 90); release() } }
-            } else result = "Escolha ao menos um dado."
-        }, modifier = Modifier.fillMaxWidth()) { Text("Rolar dados") }
-        if (animations) AnimatedContent(targetState = result, label = "dice") { value ->
-            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        } else Text(result, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                rolling = animations
+                playDiceSound(sound)
+            } else { result = "Escolha ao menos um dado."; rolling = false }
+        }, enabled = !rolling, modifier = Modifier.fillMaxWidth()) { Text(if (rolling) "Rolando…" else "Rolar dados") }
+        if (result.isNotBlank()) {
+            if (animations && face > 0) AnimatedContent(targetState = face, label = "diceFace") { value ->
+                Text(if (rolling) "⚄ $value" else "Resultado: $value", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            }
+            Text(result, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+fun playDiceSound(enabled: Boolean) {
+    if (!enabled) return
+    runCatching {
+        val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 60)
+        tone.startTone(ToneGenerator.TONE_PROP_BEEP, 100)
+        Handler(Looper.getMainLooper()).postDelayed({ tone.release() }, 150)
     }
 }
 
