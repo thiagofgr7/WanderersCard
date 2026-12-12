@@ -4,7 +4,7 @@ App Android local de fichas automatizadas para Wanderers RPG.
 
 ## Estado
 
-Primeiro protótipo Android em construção. Ele já reúne navegação, ficha local, cálculos básicos, rolagens, pesquisa do livro offline e preferências de acessibilidade. A primeira execução no emulador está em validação. Requisitos completos e instruções permanentes para as conversas do projeto estão em [PROJECT_BRIEF.md](PROJECT_BRIEF.md); leia também [AGENTS.md](AGENTS.md).
+Primeiro protótipo Android em construção. Ele já reúne navegação, ficha local, cálculos básicos, rolagens, pesquisa do livro offline e preferências de acessibilidade. A compilação e a abertura da tela inicial foram validadas no emulador `Medium Phone API 37.0`; fluxos e desempenho ainda precisam de avaliação. Requisitos completos e instruções permanentes para as conversas do projeto estão em [PROJECT_BRIEF.md](PROJECT_BRIEF.md); leia também [AGENTS.md](AGENTS.md).
 
 ## Tecnologias
 
