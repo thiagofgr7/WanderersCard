@@ -1,7 +1,7 @@
 # Tecnologias e decisões do protótipo
 
 **Data:** 2026-12-12  
-**Status:** adotadas para o primeiro protótipo Android; a sincronização ainda precisa ser confirmada no Android Studio.
+**Status:** adotadas para o primeiro protótipo Android; primeira execução em emulador em validação.
 
 ## Plataforma e interface
 
@@ -17,7 +17,7 @@ Modelos e fórmulas ficam em Kotlin puro no pacote `domain`. A interface mantém
 
 ## Build e versões
 
-Gradle com Kotlin DSL e Wrapper oficial. O protótipo fixa Android Gradle Plugin 9.5.3, Gradle 9.6.0, Compose Compiler plugin 2.2.10 e Compose BOM 2026.12.00. O AGP 9.5 integra Kotlin e por isso não aplicamos `kotlin-android` separadamente. O Wrapper usa checksum SHA-256 da distribuição Gradle 9.6.0. O AGP 9.5 requer JDK 17 e suporta até API 37. A sincronização ainda precisa ser validada no Android Studio.
+Gradle com Kotlin DSL e Wrapper oficial. O protótipo fixa Android Gradle Plugin 9.5.3, Gradle 9.6.0, Compose Compiler plugin 2.2.10 e Compose BOM 2026.12.00. O AGP 9.5 integra Kotlin e por isso não aplicamos `kotlin-android` separadamente. O Wrapper usa checksum SHA-256 da distribuição Gradle 9.6.0. O AGP 9.5 requer JDK 17 e suporta até API 37.1. `compileSdk` usa Android 17 API 37.1 para atender à validação das bibliotecas, enquanto `targetSdk` permanece em 37. A confirmação de build e execução será registrada após a primeira tentativa no emulador.
 
 ## Conteúdo offline
 
