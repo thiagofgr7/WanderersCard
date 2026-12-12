@@ -3,7 +3,9 @@
 ## 2026-12-12 (execução no emulador)
 
 - Ajustado `compileSdk` para Android 17 API 37.1, exigido pelas versões atuais das bibliotecas Android usadas no protótipo; o `targetSdk` continua em API 37.
-- A instalação inicial da plataforma SDK 37.1 foi concluída. A compilação e a abertura do app ainda precisam ser confirmadas.
+- Habilitado `android.overridePathCheck` para contornar a validação do AGP que bloqueava caminhos Windows com acentos. A opção experimental permitiu sincronizar e compilar neste computador.
+- Corrigido o import de `asImageBitmap` identificado na primeira compilação do editor de personagens.
+- Instalada a plataforma Android 37.1. Build concluído com sucesso; APK instalado e tela inicial aberta no emulador `Medium Phone API 37.0`.
 
 ## 2026-12-12
 
