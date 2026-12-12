@@ -1,5 +1,10 @@
 # Histórico de alterações
 
+## 2026-12-12 (execução no emulador)
+
+- Ajustado `compileSdk` para Android 17 API 37.1, exigido pelas versões atuais das bibliotecas Android usadas no protótipo; o `targetSdk` continua em API 37.
+- A instalação inicial da plataforma SDK 37.1 foi concluída. A compilação e a abertura do app ainda precisam ser confirmadas.
+
 ## 2026-12-12
 
 - Organizados o livro, o guia de criação e as duas fichas em `docs/references/`.
