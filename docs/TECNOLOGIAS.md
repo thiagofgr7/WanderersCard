@@ -17,7 +17,7 @@ Modelos e fórmulas ficam em Kotlin puro no pacote `domain`. A interface mantém
 
 ## Build e versões
 
-Gradle com Kotlin DSL. O protótipo fixa Android Gradle Plugin 9.5.3, Gradle 9.6.0, Compose Compiler plugin 2.2.10 e Compose BOM 2026.12.00. O AGP 9.5 integra Kotlin e por isso não aplicamos `kotlin-android` separadamente. O AGP 9.5 requer JDK 17 e suporta até API 37. A sincronização ainda precisa ser validada no Android Studio.
+Gradle com Kotlin DSL e Wrapper oficial. O protótipo fixa Android Gradle Plugin 9.5.3, Gradle 9.6.0, Compose Compiler plugin 2.2.10 e Compose BOM 2026.12.00. O AGP 9.5 integra Kotlin e por isso não aplicamos `kotlin-android` separadamente. O Wrapper usa checksum SHA-256 da distribuição Gradle 9.6.0. O AGP 9.5 requer JDK 17 e suporta até API 37. A sincronização ainda precisa ser validada no Android Studio.
 
 ## Conteúdo offline
 

@@ -9,5 +9,6 @@
 - Implementadas telas iniciais de fichas, rolagens, livro offline, ajustes de acessibilidade e seções de ficha com poderes, habilidades elementais, itens, anotações, complicações e combate.
 - Adicionadas importação/exportação textual, persistência JSON local, temas por elemento e cálculos básicos de PV, PD, Burnout e capacidade de itens.
 - Atualizada a configuração para usar Kotlin integrado ao AGP 9.5; removido o plugin Kotlin Android separado para compatibilidade.
+- Incluídos os scripts e o JAR oficial do Gradle Wrapper 9.6.0; conferido o SHA-256 do JAR e fixado o checksum da distribuição no projeto.
 - Documentado o estado de protótipo e os passos de teste. Ainda faltam sincronização, compilação e medição de desempenho no Android Studio/emulador.
 
