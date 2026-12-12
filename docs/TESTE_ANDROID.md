@@ -19,5 +19,7 @@ As metas de até 1 segundo, RAM menor que 500 MB, CPU abaixo de 20% e pacote aba
 
 ## Estado de verificação
 
-O ambiente de autoria usado para gerar os arquivos não tem JDK, Android SDK, ADB ou Gradle instalados; por isso ainda não há APK nem execução em emulador. A sincronização e a primeira instalação precisam ser feitas no Android Studio do computador do usuário.
+Em 2026-12-12, o Android Studio sincronizou o projeto, concluiu `assembleDebug`, instalou o APK e abriu a tela inicial no emulador `Medium Phone API 37.0` (Android 17 / API 37). O SDK Platform 37.1 também foi instalado para o `compileSdk` do projeto. Como o caminho do Windows contém acento, `gradle.properties` ativa `android.overridePathCheck`; a opção é experimental e pode ser removida se o projeto for movido para um caminho sem caracteres não ASCII.
+
+Esta verificação cobre a compilação, instalação e abertura inicial. Ainda não foram conferidos todos os fluxos da ficha nem medidas de desempenho. Para continuar: toque em **Novo personagem** ou **Criar personagem**, explore as seções da ficha e depois use as abas inferiores **Rolagens**, **Regras** e **Ajustes**. Crie um personagem de teste antes de experimentar edição, exportação e importação.
 
