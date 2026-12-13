@@ -33,7 +33,8 @@ data class FeatureEntry(
     val actionCost: Int = 0,
     val pvBonus: Int = 0,
     val pdBonus: Int = 0,
-    val burnoutBonus: Int = 0
+    val burnoutBonus: Int = 0,
+    val presetId: String = ""
 )
 
 data class InventoryEntry(
@@ -67,6 +68,7 @@ data class CharacterSheet(
     val level: Int = 1,
     val characterClass: String = "Aventureiro",
     val path: String = "",
+    val classTrail: String = "",
     val attributes: Map<String, Int> = defaultAttributes(),
     val initialAttributes: Map<String, Int> = defaultAttributes(),
     val currentPv: Int = 0,
@@ -75,6 +77,11 @@ data class CharacterSheet(
     val awakened: Boolean = false,
     val awakeningPv: Int = 0,
     val awakeningPd: Int = 0,
+    val awakeningEmotion: String = "",
+    val natureSubdomain: String = "",
+    val resonantElements: List<String> = emptyList(),
+    val windBonusSkill: String = "",
+    val currencyLunaris: Int = 0,
     val skills: List<SkillState> = ALL_SKILLS.map { SkillState(it.name) },
     val powers: List<FeatureEntry> = emptyList(),
     val elementalAbilities: List<FeatureEntry> = emptyList(),
@@ -87,7 +94,8 @@ data class CharacterSheet(
     val notes: String = ""
 ) {
     fun stat(attribute: Attribute): Int = attributes[attribute.name] ?: 0
-    fun initialStat(attribute: Attribute): Int = initialAttributes[attribute.name] ?: stat(attribute)
+    // Kept for importing older sheets; PV/PD use the current retroactive attribute value.
+    fun initialStat(attribute: Attribute): Int = stat(attribute)
     fun isFire(): Boolean = Element.fromLabel(element) == Element.FIRE
     fun isOverloaded(): Boolean = inventory.sumOf { it.spaces } > maxSpaces()
 
@@ -108,7 +116,7 @@ data class CharacterSheet(
         val growth = (level - 1) * (formula.pvPerLevel + stat(Attribute.VIG))
         val sources = powers.sumOf { it.pvBonus } + elementalAbilities.sumOf { it.pvBonus } +
             inventory.sumOf { it.pvBonus } + complications.sumOf { it.pvBonus }
-        return max(1, formula.pvBase + initialStat(Attribute.VIG) + growth + sources + if (awakened) awakeningPv else 0)
+        return max(1, formula.pvBase + stat(Attribute.VIG) + growth + sources + if (awakened) awakeningPv else 0)
     }
 
     fun maxPd(): Int {
@@ -116,7 +124,7 @@ data class CharacterSheet(
         val growth = (level - 1) * (formula.pdPerLevel + stat(Attribute.MEN))
         val sources = powers.sumOf { it.pdBonus } + elementalAbilities.sumOf { it.pdBonus } +
             inventory.sumOf { it.pdBonus } + complications.sumOf { it.pdBonus }
-        return max(1, formula.pdBase + initialStat(Attribute.MEN) + growth + sources + if (awakened) awakeningPd else 0)
+        return max(1, formula.pdBase + stat(Attribute.MEN) + growth + sources + if (awakened) awakeningPd else 0)
     }
 
     fun burnoutTarget(): Int = if (isFire()) 5 else 0
@@ -186,4 +194,3 @@ val ALL_SKILLS = listOf(
 )
 
 fun defaultAttributes(): Map<String, Int> = Attribute.entries.associate { it.name to 0 }
-

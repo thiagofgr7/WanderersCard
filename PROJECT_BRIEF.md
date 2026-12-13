@@ -24,10 +24,10 @@ Criar um app Android de fichas automatizadas para o sistema autoral Wanderers RP
 2. Editar personagens e qualquer característica da ficha.
 3. Exportar uma ficha como arquivo de texto local e importar o mesmo formato para criar uma ficha diretamente.
 4. Calcular PV, PD e Burnout com nível, atributos, poderes, itens, despertar e complicações; recalcular ao editar os dados.
-5. Adicionar poderes de classe, caminho, Andarilho e elementais; criar poderes próprios ou selecioná-los do livro.
+5. Adicionar poderes de classe, caminho, Andarilho e elementais; criar poderes próprios ou selecionar presets individuais do livro, com origem e página preservadas.
 6. Abrir o livro de regras dentro do app, sem abandonar a ficha.
 7. Automatizar testes de perícia e ataques, permitindo editar treinamento, dados d4 de bônus e bônus numérico. Exibir resultado e dano de ataques.
-8. Ficha: Atributos; Perícias; Poderes; Habilidades elementais; Itens; Anotações; Combate; Rolagens customizadas. Inventário mostra limite de itens por nível, limite de espaços, descrição, peso e nível.
+8. Ficha: Atributos; Perícias; Poderes; Habilidades elementais; Itens; Anotações; Combate; Rolagens customizadas. Inventário mostra limite de itens por nível, limite de espaços, descrição, peso, nível e saldo em Lunaris (L$).
 9. Rolagem de dados com animação dinâmica e efeito sonoro configurável.
 
 ## Direção visual
@@ -49,4 +49,3 @@ Adaptar para uso móvel, navegação direta, cartões legíveis e cores elementa
 ## Primeira entrega
 
 Priorizar fluxo de personagem local, base real para fórmulas de classe e perícias, editor das seções da ficha, importação/exportação, busca offline de regras, personalização elemental e rolagens. Atualizar este documento e `CHANGELOG.md` a cada mudança.
-

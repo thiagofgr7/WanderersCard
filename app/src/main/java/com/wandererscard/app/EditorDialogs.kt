@@ -43,7 +43,7 @@ fun FeatureDialog(title: String, initial: FeatureEntry?, onDismiss: () -> Unit, 
     }, confirmButton = { TextButton(onClick = {
         if (name.isNotBlank()) onSave(FeatureEntry(name.trim(), description.trim(), element.trim(), source.trim(), page.toIntOrNull() ?: 0,
             cd.toIntOrNull() ?: 0, pdCost.toIntOrNull() ?: 0, paCost.toIntOrNull() ?: 0, pvBonus.toIntOrNull() ?: 0,
-            pdBonus.toIntOrNull() ?: 0, burnoutBonus.toIntOrNull() ?: 0))
+            pdBonus.toIntOrNull() ?: 0, burnoutBonus.toIntOrNull() ?: 0, initial?.presetId.orEmpty()))
     }) { Text("Salvar") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
 
@@ -95,4 +95,3 @@ fun AttackDialog(initial: AttackEntry?, onDismiss: () -> Unit, onSave: (AttackEn
         }
     }, confirmButton = { TextButton(onClick = { if (name.isNotBlank()) onSave(AttackEntry(name.trim(), skill, damage.trim(), damageType.trim(), critOn.toIntOrNull() ?: 20, multiplier.toIntOrNull() ?: 2, bonus.toIntOrNull() ?: 0, targetCd.toIntOrNull() ?: 0)) }) { Text("Salvar") } }, dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } })
 }
-

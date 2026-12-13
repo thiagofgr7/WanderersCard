@@ -44,10 +44,13 @@ object CharacterStore {
 
     private fun CharacterSheet.toJson() = JSONObject().apply {
         put("id", id); put("name", name); put("photoUri", photoUri); put("element", element)
-        put("origin", origin); put("level", level); put("characterClass", characterClass); put("path", path)
+        put("origin", origin); put("level", level); put("characterClass", characterClass); put("path", path); put("classTrail", classTrail)
         put("attributes", JSONObject(attributes)); put("initialAttributes", JSONObject(initialAttributes))
         put("currentPv", currentPv); put("currentPd", currentPd); put("burnout", burnout)
         put("awakened", awakened); put("awakeningPv", awakeningPv); put("awakeningPd", awakeningPd)
+        put("awakeningEmotion", awakeningEmotion); put("natureSubdomain", natureSubdomain)
+        put("resonantElements", JSONArray(resonantElements)); put("windBonusSkill", windBonusSkill)
+        put("currencyLunaris", currencyLunaris)
         put("skills", skills.toJsonArray { JSONObject().put("name", name).put("training", training).put("bonusDice", bonusDice).put("flatBonus", flatBonus) })
         put("powers", powers.toJsonArray { toJson() }); put("elementalAbilities", elementalAbilities.toJsonArray { toJson() })
         put("inventory", inventory.toJsonArray { toJson() }); put("complications", complications.toJsonArray { toJson() })
@@ -58,7 +61,7 @@ object CharacterStore {
     private fun FeatureEntry.toJson() = JSONObject().apply {
         put("name", name); put("description", description); put("element", element); put("source", source)
         put("rulePage", rulePage); put("cd", cd); put("pdCost", pdCost); put("actionCost", actionCost)
-        put("pvBonus", pvBonus); put("pdBonus", pdBonus); put("burnoutBonus", burnoutBonus)
+        put("pvBonus", pvBonus); put("pdBonus", pdBonus); put("burnoutBonus", burnoutBonus); put("presetId", presetId)
     }
 
     private fun InventoryEntry.toJson() = JSONObject().apply {
@@ -75,10 +78,13 @@ object CharacterStore {
     private fun JSONObject.toSheet() = CharacterSheet(
         id = optString("id", UUID.randomUUID().toString()), name = optString("name"), photoUri = optString("photoUri"),
         element = optString("element", "Fogo"), origin = optString("origin"), level = optInt("level", 1).coerceIn(1, 12),
-        characterClass = optString("characterClass", "Aventureiro"), path = optString("path"),
+        characterClass = optString("characterClass", "Aventureiro"), path = optString("path"), classTrail = optString("classTrail"),
         attributes = optJSONObject("attributes").toIntMap(), initialAttributes = optJSONObject("initialAttributes").toIntMap(),
         currentPv = optInt("currentPv"), currentPd = optInt("currentPd"), burnout = optInt("burnout"),
         awakened = optBoolean("awakened"), awakeningPv = optInt("awakeningPv"), awakeningPd = optInt("awakeningPd"),
+        awakeningEmotion = optString("awakeningEmotion"), natureSubdomain = optString("natureSubdomain"),
+        resonantElements = optJSONArray("resonantElements").toStringList(), windBonusSkill = optString("windBonusSkill"),
+        currencyLunaris = optInt("currencyLunaris").coerceAtLeast(0),
         skills = optJSONArray("skills").toSkills(), powers = optJSONArray("powers").toFeatures(),
         elementalAbilities = optJSONArray("elementalAbilities").toFeatures(), inventory = optJSONArray("inventory").toInventory(),
         complications = optJSONArray("complications").toFeatures(), attacks = optJSONArray("attacks").toAttacks(),
@@ -94,7 +100,7 @@ object CharacterStore {
     private fun JSONObject.toFeature() = FeatureEntry(
         name = optString("name"), description = optString("description"), element = optString("element"), source = optString("source"),
         rulePage = optInt("rulePage"), cd = optInt("cd"), pdCost = optInt("pdCost"), actionCost = optInt("actionCost"),
-        pvBonus = optInt("pvBonus"), pdBonus = optInt("pdBonus"), burnoutBonus = optInt("burnoutBonus")
+        pvBonus = optInt("pvBonus"), pdBonus = optInt("pdBonus"), burnoutBonus = optInt("burnoutBonus"), presetId = optString("presetId")
     )
 
     private fun JSONObject.toInventory() = InventoryEntry(
@@ -115,6 +121,7 @@ object CharacterStore {
     private fun JSONArray?.toFeatures(): List<FeatureEntry> = mapNotNull { (it as? JSONObject)?.toFeature() }
     private fun JSONArray?.toInventory(): List<InventoryEntry> = mapNotNull { (it as? JSONObject)?.toInventory() }
     private fun JSONArray?.toAttacks(): List<AttackEntry> = mapNotNull { (it as? JSONObject)?.toAttack() }
+    private fun JSONArray?.toStringList(): List<String> = mapNotNull { it as? String }
 
     private inline fun <T> List<T>.toJsonArray(make: T.() -> JSONObject) = JSONArray().apply { forEach { put(it.make()) } }
 
@@ -123,4 +130,3 @@ object CharacterStore {
         return (0 until length()).mapNotNull { transform(opt(it)) }
     }
 }
-

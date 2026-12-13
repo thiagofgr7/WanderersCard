@@ -1,5 +1,17 @@
 # Histórico de alterações
 
+## 2026-12-12 (correções e presets)
+
+- Corrigida a edição de campos inteiros para permitir apagar o conteúdo, manter o cursor e limitar o valor ao sair do campo.
+- Corrigidos PV/PD para aplicar Vigor/Mente atuais retroativamente a todos os níveis; atributos do editor agora vão de 0 a 6.
+- Separado o catálogo em presets individuais de poderes, trilhas, caminhos e habilidades elementais, com página e metadados. Selecionar origem, caminho ou trilha adiciona o poder correspondente sem duplicação.
+- Implementadas as condições e recompensas de despertar para Fogo, Água, Eletricidade, Vento e Natureza, incluindo emoção, subdom, ressonâncias e redução de custo; o +1d4 de Emissão do Vento entra nas rolagens.
+- Corrigidas as rolagens para manter o resultado final visível e permitir rolar a tela até ele; a animação termina no d20 realmente rolado.
+- Aplicadas fotos redondas e dimensionadas nos cartões da home e na ficha; ajustada a tipografia sans-serif dos títulos com espaçamento maior.
+- Adicionado saldo em Lunaris (L$) à aba Itens e à importação/exportação local.
+- Atualizados `PROJECT_BRIEF.md`, `docs/REGRAS_IMPLEMENTADAS.md` e `docs/TESTE_ANDROID.md` com requisitos, referências, limitações de extração e fluxos para conferir as correções.
+- Verificação desta revisão: `:app:assembleDebug` concluído com sucesso; APK de depuração gerado com 25.087.192 bytes (25,1 MB). A instalação da nova versão ficou pendente porque o ADB não conseguiu iniciar seu serviço nesta sessão. RAM, CPU e latência continuam pendentes de medição no Galaxy A54.
+
 ## 2026-12-12 (execução no emulador)
 
 - Ajustado `compileSdk` para Android 17 API 37.1, exigido pelas versões atuais das bibliotecas Android usadas no protótipo; o `targetSdk` continua em API 37.
@@ -20,4 +32,3 @@
 - Adicionada animação breve de faces de dado e efeito sonoro configurável às rolagens customizadas, perícias e ataques.
 - Exibida a contagem de itens por nível em comparação com os limites da ficha, com destaque quando excedidos.
 - Documentado o estado de protótipo e os passos de teste. Ainda faltam sincronização, compilação e medição de desempenho no Android Studio/emulador.
-

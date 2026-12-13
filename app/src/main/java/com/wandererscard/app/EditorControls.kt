@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
@@ -22,8 +23,28 @@ fun LongText(label: String, value: String, minLines: Int = 4, onValue: (String) 
 
 @Composable
 fun IntInput(label: String, value: Int, range: IntRange, modifier: Modifier = Modifier, onValue: (Int) -> Unit) {
-    OutlinedTextField(value.toString(), { input -> input.toIntOrNull()?.let { onValue(it.coerceIn(range)) } }, modifier = modifier,
-        label = { Text(label, maxLines = 1) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+    var text by remember(label) { mutableStateOf(value.toString()) }
+    var focused by remember(label) { mutableStateOf(false) }
+    LaunchedEffect(value, focused) { if (!focused) text = value.toString() }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { input ->
+            if (input.isEmpty() || input.all(Char::isDigit) || (range.first < 0 && input == "-")) {
+                text = input
+                input.toIntOrNull()?.takeIf { it in range }?.let(onValue)
+            }
+        },
+        modifier = modifier.onFocusChanged { state ->
+            if (focused && !state.isFocused) {
+                val committed = (text.toIntOrNull() ?: range.first.coerceAtLeast(0)).coerceIn(range)
+                text = committed.toString()
+                onValue(committed)
+            }
+            focused = state.isFocused
+        },
+        label = { Text(label, maxLines = 1) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+    )
 }
 
 @Composable
@@ -44,5 +65,4 @@ fun DropdownField(label: String, value: String, options: List<String>, onSelect:
 }
 
 fun <T> List<T>.updated(index: Int, value: T): List<T> = mapIndexed { i, old -> if (i == index) value else old }
-
 

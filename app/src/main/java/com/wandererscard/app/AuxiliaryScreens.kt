@@ -9,12 +9,12 @@ import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,8 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.wandererscard.app.domain.CharacterSheet
-import com.wandererscard.app.domain.DiceEngine
-import com.wandererscard.app.domain.Element
 import com.wandererscard.app.domain.FeatureEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -60,12 +58,11 @@ fun DashboardScreen(
             }
         } else LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
             items(characters, key = { it.id }) { sheet ->
-                val accent = Element.fromLabel(sheet.element)
                 Card(onClick = { onOpen(sheet) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(color = androidx.compose.ui.graphics.Color(accent.color), shape = RoundedCornerShape(50), modifier = Modifier.size(12.dp)) {}
-                            Spacer(Modifier.width(9.dp))
+                            CharacterAvatar(sheet.photoUri, sheet.name, 52.dp)
+                            Spacer(Modifier.width(12.dp))
                             Text(sheet.name.ifBlank { "Personagem sem nome" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             TextButton(onClick = { onExport(sheet) }) { Text("Exportar") }
                         }
@@ -140,7 +137,7 @@ fun RollerScreen(animations: Boolean, sound: Boolean) {
             rolling = false
         }
     }
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Rolagens customizadas", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Escolha dados diferentes, some tudo ou mantenha apenas alguns resultados.")
         Card(Modifier.fillMaxWidth()) {
@@ -176,9 +173,11 @@ fun RollerScreen(animations: Boolean, sound: Boolean) {
             } else { result = "Escolha ao menos um dado."; rolling = false }
         }, enabled = !rolling, modifier = Modifier.fillMaxWidth()) { Text(if (rolling) "Rolando…" else "Rolar dados") }
         if (result.isNotBlank()) {
-            if (animations && face > 0) AnimatedContent(targetState = face, label = "diceFace") { value ->
-                Text(if (rolling) "⚄ $value" else "Resultado: $value", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            }
+            if (animations && face > 0) Text(
+                if (rolling) "⚄ $face" else "Resultado: $face",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
             Text(result, style = MaterialTheme.typography.titleMedium)
         }
     }
@@ -199,8 +198,18 @@ fun RulesScreen(target: LibraryTarget?, onAdd: (FeatureEntry, LibraryTarget) -> 
     val pages = remember { loadRuleIndex(context) }
     var query by remember { mutableStateOf("") }
     var selectedPage by remember { mutableIntStateOf(1) }
+    var showPageBrowser by remember(target) { mutableStateOf(target == null) }
+    var bookPresets by remember(target) { mutableStateOf(emptyList<BookPreset>()) }
+    var presetsLoading by remember(target) { mutableStateOf(target != null) }
     var pageBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var loading by remember { mutableStateOf(false) }
+    LaunchedEffect(target) {
+        if (target != null) {
+            presetsLoading = true
+            bookPresets = withContext(Dispatchers.IO) { BookCatalog.presets(context).filter { it.target == target } }
+            presetsLoading = false
+        }
+    }
     val results = remember(query, pages) {
         if (query.isBlank()) emptyList() else pages.mapNotNull { page ->
             val index = page.text.indexOf(query, ignoreCase = true)
@@ -215,20 +224,38 @@ fun RulesScreen(target: LibraryTarget?, onAdd: (FeatureEntry, LibraryTarget) -> 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         Text("Livro de regras", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
         OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), label = { Text("Buscar no livro") }, singleLine = true)
-        if (target != null) Text("Escolha um trecho e adicione à seção da ficha. Revise nome, custo e efeitos antes de usar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (query.isNotBlank()) LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (target != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !showPageBrowser, onClick = { showPageBrowser = false }, label = { Text("Presets individuais") })
+                FilterChip(selected = showPageBrowser, onClick = { showPageBrowser = true }, label = { Text("Ler o livro") })
+            }
+        }
+        if (target != null && !showPageBrowser) {
+            val filtered = bookPresets.filter { query.isBlank() || it.name.contains(query, true) || it.group.contains(query, true) || it.description.contains(query, true) }
+            if (presetsLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else if (filtered.isEmpty()) Text("Nenhum preset encontrado.", modifier = Modifier.padding(14.dp))
+            else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
+                items(filtered, key = { it.id }) { preset ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(preset.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("${preset.group} · p. ${preset.page}${if (preset.cd > 0) " · CD ${preset.cd}" else ""}${if (preset.pdCost > 0) " · ${preset.pdCost} PD" else ""}", color = MaterialTheme.colorScheme.primary)
+                            Text(preset.description, maxLines = 5, style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                TextButton(onClick = { selectedPage = preset.page; showPageBrowser = true }) { Text("Ver página") }
+                                Button(onClick = { onAdd(preset.feature(), target) }) { Text("Adicionar") }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (query.isNotBlank()) LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results, key = { it.page }) { result ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("Página ${result.page}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(result.snippet, maxLines = 4, style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { selectedPage = result.page }) { Text("Abrir página") }
-                            if (target != null) TextButton(onClick = {
-                                val title = result.snippet.substringBefore('.').take(80).ifBlank { "Trecho do livro" }
-                                onAdd(FeatureEntry(name = title, description = result.snippet, rulePage = result.page, source = "Livro de regras"), target)
-                            }) { Text("Adicionar à ficha") }
-                        }
+                        TextButton(onClick = { selectedPage = result.page }) { Text("Abrir página") }
                     }
                 }
             }
@@ -242,10 +269,7 @@ fun RulesScreen(target: LibraryTarget?, onAdd: (FeatureEntry, LibraryTarget) -> 
             pageBitmap?.let { bitmap ->
                 androidx.compose.foundation.Image(bitmap.asImageBitmap(), contentDescription = "Página $selectedPage do livro de regras", modifier = Modifier.fillMaxWidth().weight(1f))
             }
-            if (target != null) OutlinedButton(onClick = {
-                val text = pages.getOrNull(selectedPage - 1)?.text.orEmpty().take(350)
-                onAdd(FeatureEntry(name = "Trecho do livro, p. $selectedPage", description = text, rulePage = selectedPage, source = "Livro de regras"), target)
-            }, modifier = Modifier.fillMaxWidth()) { Text("Adicionar esta página à ficha") }
+            if (target != null) Text("Use ‘Presets individuais’ para adicionar um poder ou habilidade completa à ficha.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -275,4 +299,3 @@ private fun renderBookPage(context: Context, pageNumber: Int): Bitmap? = runCatc
 }.getOrNull()
 
 private data class RollLine(val count: Int, val sides: Int)
-

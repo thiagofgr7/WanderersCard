@@ -137,7 +137,7 @@ fun WanderersApp() {
                             onAdd = { entry, target ->
                                 val active = selected
                                 if (active != null) {
-                                    val normalized = entry.copy(source = "Livro de regras", rulePage = entry.rulePage)
+                                    val normalized = entry.copy(source = entry.source.ifBlank { "Livro de regras" }, rulePage = entry.rulePage)
                                     val updated = if (target == LibraryTarget.POWER) active.copy(powers = active.powers + normalized)
                                         else active.copy(elementalAbilities = active.elementalAbilities + normalized)
                                     characters = characters.map { if (it.id == updated.id) updated else it }
@@ -176,4 +176,3 @@ private fun writePreferences(context: android.content.Context, value: AppPrefere
     context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE).edit()
         .putString("theme", value.theme).putBoolean("animations", value.animations).putBoolean("sound", value.sound).apply()
 }
-
