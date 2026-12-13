@@ -27,7 +27,7 @@ enum class Route(val label: String, val mark: String) {
 
 data class AppPreferences(val theme: String = "system", val animations: Boolean = true, val sound: Boolean = true)
 
-enum class LibraryTarget { POWER, ABILITY }
+enum class LibraryTarget { POWER, ABILITY, COMPLICATION }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -134,12 +134,16 @@ fun WanderersApp() {
                         Route.ROLLS -> RollerScreen(animations = prefs.animations, sound = prefs.sound)
                         Route.RULES -> RulesScreen(
                             target = libraryTarget,
+                            character = selected,
                             onAdd = { entry, target ->
                                 val active = selected
                                 if (active != null) {
                                     val normalized = entry.copy(source = entry.source.ifBlank { "Livro de regras" }, rulePage = entry.rulePage)
-                                    val updated = if (target == LibraryTarget.POWER) active.copy(powers = active.powers + normalized)
-                                        else active.copy(elementalAbilities = active.elementalAbilities + normalized)
+                                    val updated = when (target) {
+                                        LibraryTarget.POWER -> active.copy(powers = active.powers + normalized)
+                                        LibraryTarget.ABILITY -> active.copy(elementalAbilities = active.elementalAbilities + normalized)
+                                        LibraryTarget.COMPLICATION -> if (active.complications.size < 2) active.copy(complications = active.complications + normalized) else active
+                                    }
                                     characters = characters.map { if (it.id == updated.id) updated else it }
                                     selectedId = updated.id
                                     editing = true

@@ -1,5 +1,18 @@
 # Histórico de alterações
 
+## 2026-12-13 (categorias, combate e inventário)
+
+- Separados poderes por Classe, Caminho, Origem, Andarilho, Elemental e Personalizado; o filtro elemental respeita o dom do personagem. Complicações agora têm categorias do livro e respeitam o limite de duas.
+- Habilidades elementais filtram pelo dom atual, com acesso a todos os dons para Natureza desperta. CD, custo em PD, custo de ação em PA, alcance, alvo, área, duração, nível e TR agora ficam destacados fora da descrição.
+- A animação de testes termina mostrando o total da jogada. Efeitos de Calejado, Vitalidade reforçada, Mente blindada, Energia otimizada e Inventário Otimizado, além dos modificadores explícitos de complicações, passaram a atualizar a ficha; os cartões indicam aplicações automáticas.
+- PV e PD atuais podem ser editados e exceder o máximo base, com ajustes de ±1 e ±5. Adicionada retenção de PD de acordo com a p. 105: reter reduz atual e máximo; liberar recupera só o máximo.
+- CA automática soma Destreza, poderes, proteções/escudo equipados e penalidade de sobrecarga. Esquiva e Bloqueio rolam suas perícias com d4, sem d20 e com os requisitos de treino da p. 16.
+- Adicionado catálogo offline de equipamentos, itens encantados especiais e artefatos vermelhos, além de encantamentos verdes e laranjas por categoria. Encantamentos vermelhos não são aplicados a itens; espaços fracionários de 0,5 são preservados.
+- Expandido o índice offline do livro para conservar o texto completo das páginas usado na extração dos presets elementais e metadados.
+- Removido o peso dos itens, movidas Anotações para o fim da ficha, removido o campo CD do alvo em ataques e adicionados tipos de dano predefinidos.
+- Atualizados `PROJECT_BRIEF.md`, `docs/REGRAS_IMPLEMENTADAS.md` e `docs/TESTE_ANDROID.md` com escopo, páginas de referência e roteiro para conferir estes fluxos. Feedback do usuário: o app rodou bem no A54; RAM, CPU, latência e pacote ainda não foram medidos numericamente.
+- Verificação local: `:app:assembleDebug` foi tentado, mas o Gradle 9.6 recusou o diretório de trabalho por estar sob `C:\Users\Mané` (erro de validação do caminho com acento). Não foi gerado APK desta revisão; a instalação anterior no A54 continua sendo a referência funcional.
+
 ## 2026-12-12 (correções e presets)
 
 - Corrigida a edição de campos inteiros para permitir apagar o conteúdo, manter o cursor e limitar o valor ao sair do campo.

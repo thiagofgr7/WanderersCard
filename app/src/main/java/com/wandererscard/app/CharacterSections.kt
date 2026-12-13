@@ -1,6 +1,7 @@
 package com.wandererscard.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -35,34 +36,50 @@ fun SkillsSection(sheet: CharacterSheet, onChange: (CharacterSheet) -> Unit, onR
 private fun rollSkill(sheet: CharacterSheet, skill: SkillState, spec: SkillSpec): String {
     val d20 = DiceEngine.roll(1, 20).total
     val windBonus = if (sheet.awakened && sheet.element == Element.WIND.label && skill.name == "Emissão") 1 else 0
-    val n = skill.training + skill.bonusDice + windBonus
-    val d4 = if (n > 0) DiceEngine.roll(n, 4) else null
+    val modifierDice = sheet.skillDiceModifier(skill.name)
+    val positiveDice = (skill.training + skill.bonusDice + windBonus + modifierDice.coerceAtLeast(0)).coerceAtLeast(0)
+    val negativeDice = (-modifierDice).coerceAtLeast(0)
+    val d4 = if (positiveDice > 0) DiceEngine.roll(positiveDice, 4) else null
+    val penaltyD4 = if (negativeDice > 0) DiceEngine.roll(negativeDice, 4) else null
     val attribute = spec.attributes.firstOrNull() ?: Attribute.FOR
     val untrained = if (spec.trainedOnly && skill.training == 0) 5 else 0
     val overloaded = if (spec.burdenSensitive && sheet.isOverloaded()) 2 else 0
-    val total = d20 + (d4?.total ?: 0) + sheet.stat(attribute) + skill.flatBonus - untrained - overloaded
+    val powerBonus = sheet.skillFlatModifier(skill.name)
+    val total = d20 + (d4?.total ?: 0) - (penaltyD4?.total ?: 0) + sheet.stat(attribute) + skill.flatBonus + powerBonus - untrained - overloaded
     val outcome = when (d20) { 20 -> "Sucesso crítico"; 1 -> "Falha crítica"; else -> "Total" }
-    return "${spec.name}: d20 $d20${d4?.let { " + d4 ${it.rolls.joinToString("+")}" } ?: ""}${if (windBonus > 0) " (inclui +1d4 do despertar do Vento)" else ""} + ${attribute.short} ${sheet.stat(attribute)} + bônus ${skill.flatBonus} - penalidade ${untrained + overloaded} = $total\n$outcome"
+    return "${spec.name}: d20 $d20${d4?.let { " + d4 ${it.rolls.joinToString("+")}" } ?: ""}${penaltyD4?.let { " - penalidade d4 ${it.rolls.joinToString("+")}" } ?: ""}${if (windBonus > 0) " (inclui +1d4 do despertar do Vento)" else ""} + ${attribute.short} ${sheet.stat(attribute)} + bônus ${skill.flatBonus + powerBonus} - penalidade ${untrained + overloaded} = $total\n$outcome"
 }
 
 @Composable
 fun FeatureListSection(title: String, subtitle: String, entries: List<FeatureEntry>, onAdd: () -> Unit, onBook: () -> Unit,
-                       onEdit: (Int) -> Unit, onDelete: (Int) -> Unit, bookAvailable: Boolean = true, reduceElementalCost: Boolean = false) {
+                       onEdit: (Int) -> Unit, onDelete: (Int) -> Unit, bookAvailable: Boolean = true, reduceElementalCost: Boolean = false,
+                       categories: List<String> = emptyList(), maxEntries: Int = Int.MAX_VALUE,
+                       entryFilter: (FeatureEntry) -> Boolean = { true }) {
+    var selectedCategory by androidx.compose.runtime.remember(title) { androidx.compose.runtime.mutableStateOf("Todos") }
+    val filteredEntries = entries.mapIndexed { index, entry -> index to entry }
+        .filter { (_, entry) -> entryFilter(entry) && (selectedCategory == "Todos" || entry.category == selectedCategory || (selectedCategory == "Personalizado" && entry.category.isBlank())) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold); Text(subtitle)
+        if (categories.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (listOf("Todos") + categories).forEach { category ->
+                FilterChip(selected = selectedCategory == category, onClick = { selectedCategory = category }, label = { Text(category) })
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onAdd, modifier = Modifier.weight(1f)) { Text("+ Criar") }
+            Button(onClick = onAdd, enabled = entries.size < maxEntries, modifier = Modifier.weight(1f)) { Text(if (entries.size >= maxEntries) "Limite atingido" else "+ Criar") }
             if (bookAvailable) OutlinedButton(onClick = onBook, modifier = Modifier.weight(1f)) { Text("Buscar no livro") }
         }
-        if (entries.isEmpty()) Text("Nada cadastrado ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        entries.forEachIndexed { i, entry -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (filteredEntries.isEmpty()) Text(if (entries.isEmpty()) "Nada cadastrado ainda." else "Nenhum item nesta categoria.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        filteredEntries.forEach { (i, entry) -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(entry.name.ifBlank { "Sem nome" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             val effectiveCost = entry.pdCost.takeIf { it > 0 }?.let { cost ->
                 if (reduceElementalCost && cost > 1) "$cost PD (desperto: ${cost - 1} PD)" else "$cost PD"
             }
-            val meta = listOfNotNull(entry.element.takeIf(String::isNotBlank), entry.cd.takeIf { it > 0 }?.let { "CD $it" }, effectiveCost, entry.actionCost.takeIf { it > 0 }?.let { "$it PA" }, entry.rulePage.takeIf { it > 0 }?.let { "p. $it" }).joinToString(" · ")
+            val meta = listOfNotNull(entry.category.takeIf(String::isNotBlank), entry.element.takeIf(String::isNotBlank), entry.featureLevel.takeIf { it > 0 }?.let { "Nível $it" }, entry.cd.takeIf { it > 0 }?.let { "CD $it" }, effectiveCost, entry.actionCost.takeIf { it > 0 }?.let { "Custo de ação: $it PA" }, entry.rulePage.takeIf { it > 0 }?.let { "p. $it" }).joinToString(" · ")
             if (meta.isNotBlank()) Text(meta, color = MaterialTheme.colorScheme.primary)
-            Text(entry.description, maxLines = 5)
+            listOfNotNull(entry.range.takeIf(String::isNotBlank)?.let { "Alcance: $it" }, entry.affectedTargets.takeIf(String::isNotBlank)?.let { "Alvo: $it" }, entry.area.takeIf(String::isNotBlank)?.let { "Área: $it" }, entry.duration.takeIf(String::isNotBlank)?.let { "Duração: $it" }, entry.resistanceTest.takeIf(String::isNotBlank)?.let { "TR: $it" }).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            if (entry.description.isNotBlank()) Text(entry.description, maxLines = 6)
+            if (entry.appliesAutomatically()) Text("✓ Aplica à ficha automaticamente", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { onEdit(i) }) { Text("Editar") }; TextButton(onClick = { onDelete(i) }) { Text("Remover") }
             }
@@ -73,6 +90,7 @@ fun FeatureListSection(title: String, subtitle: String, entries: List<FeatureEnt
 @Composable
 fun InventorySection(sheet: CharacterSheet, onChange: (CharacterSheet) -> Unit, onAdd: () -> Unit, onEdit: (Int) -> Unit, onDelete: (Int) -> Unit) {
     val used = sheet.inventory.sumOf { it.spaces }
+    val usedText = if (used % 1.0 == 0.0) used.toInt().toString() else used.toString()
     val levels = listOf(0, 1, 3, 6, 10)
     val levelSummary = levels.joinToString(" · ") { level ->
         val count = sheet.inventory.count { if (level == 0) it.level <= 0 else it.level == level }
@@ -85,12 +103,15 @@ fun InventorySection(sheet: CharacterSheet, onChange: (CharacterSheet) -> Unit, 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Inventário", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         IntInput("Dinheiro (L$)", sheet.currencyLunaris, 0..99_999_999) { onChange(sheet.copy(currencyLunaris = it)) }
-        Text("Espaços: $used / ${sheet.maxSpaces()}${if (sheet.isOverloaded()) " · Sobrecarregado" else ""}")
+        Text("Espaços: $usedText / ${sheet.maxSpaces()}${if (sheet.isOverloaded()) " · Sobrecarregado" else ""}")
         Text("Itens por nível: $levelSummary", color = if (exceedsLevelLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("+ Adicionar item") }
         sheet.inventory.forEachIndexed { i, item -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
             Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("Nível ${item.level} · ${item.spaces} espaço(s) · ${item.weightKg} kg")
+            val spacesText = if (item.spaces % 1.0 == 0.0) item.spaces.toInt().toString() else item.spaces.toString()
+            Text("Nível ${item.level} · $spacesText espaço(s)${item.priceLunaris.takeIf { it > 0 }?.let { " · L\$ $it" }.orEmpty()}${if (item.equipped) " · Equipado" else ""}")
+            if (item.builtInOrange) Text("Inclui um encantamento laranja próprio do item especial.", style = MaterialTheme.typography.bodySmall)
+            if (item.enchantmentIds.isNotEmpty()) Text("Encantamentos: ${item.enchantmentIds.joinToString()}", style = MaterialTheme.typography.bodySmall)
             Text(item.description)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { onEdit(i) }) { Text("Editar") }; TextButton(onClick = { onDelete(i) }) { Text("Remover") }
@@ -115,7 +136,7 @@ fun NotesSection(sheet: CharacterSheet, onChange: (CharacterSheet) -> Unit) {
 fun CombatSection(sheet: CharacterSheet, onAdd: () -> Unit, onEdit: (Int) -> Unit, onDelete: (Int) -> Unit, onResult: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Combate", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Cadastre a perícia, a CD e o dano. 20 natural causa crítico; multiplicador padrão 2×, p. 40.")
+        Text("O app mostra o teste e o dano potencial; compare o resultado com a CA do alvo. 20 natural causa crítico; p. 14 e 40.")
         Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) { Text("+ Adicionar ataque") }
         sheet.attacks.forEachIndexed { i, attack -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
             Text(attack.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -134,15 +155,23 @@ private fun rollAttack(sheet: CharacterSheet, attack: AttackEntry): String {
     val spec = ALL_SKILLS.firstOrNull { it.name == attack.skill } ?: ALL_SKILLS.first { it.name == "Luta" }
     val d20 = DiceEngine.roll(1, 20).total; val attr = spec.attributes.firstOrNull() ?: Attribute.FOR
     val windBonus = if (sheet.awakened && sheet.element == Element.WIND.label && state.name == "Emissão") 1 else 0
-    val n = state.training + state.bonusDice + windBonus; val d4 = if (n > 0) DiceEngine.roll(n, 4) else null
+    val modifierDice = sheet.skillDiceModifier(state.name)
+    val positiveDice = (state.training + state.bonusDice + windBonus + modifierDice.coerceAtLeast(0)).coerceAtLeast(0)
+    val negativeDice = (-modifierDice).coerceAtLeast(0)
+    val d4 = if (positiveDice > 0) DiceEngine.roll(positiveDice, 4) else null
+    val penaltyD4 = if (negativeDice > 0) DiceEngine.roll(negativeDice, 4) else null
     val penalty = (if (spec.trainedOnly && state.training == 0) 5 else 0) + (if (spec.burdenSensitive && sheet.isOverloaded()) 2 else 0)
-    val total = d20 + (d4?.total ?: 0) + sheet.stat(attr) + state.flatBonus + attack.bonus - penalty
-    val crit = d20 >= attack.critOn; val hit = d20 == 20 || (attack.targetCd <= 0 || total >= attack.targetCd) && d20 != 1
-    val damage = if (hit) DiceEngine.rollDamage(attack.damage, if (crit) attack.critMultiplier else 1) else null
+    val powerBonus = sheet.skillFlatModifier(state.name)
+    val total = d20 + (d4?.total ?: 0) - (penaltyD4?.total ?: 0) + sheet.stat(attr) + state.flatBonus + powerBonus + attack.bonus - penalty
+    val crit = d20 >= attack.critOn
+    val damage = if (d20 != 1) DiceEngine.rollDamage(attack.damage, if (crit) attack.critMultiplier else 1) else null
     return buildString {
-        append("${attack.name}: d20 $d20 + ${d4?.total ?: 0} d4${if (windBonus > 0) " (inclui +1d4 do despertar do Vento)" else ""} + ${attr.short} ${sheet.stat(attr)} + ${attack.bonus} = $total. ")
-        if (crit) append("Acerto crítico. "); append(if (hit) "Acertou." else "Errou${if (attack.targetCd > 0) " (CD ${attack.targetCd})" else ""}.")
-        if (damage != null) append("\nDano: ${damage.rolls.joinToString("+")} + ${damage.modifier} = ${damage.total} ${attack.damageType}.")
-        else if (hit) append("\nExpressão de dano inválida; use formato como 2d6+3.")
+        append("${attack.name}: d20 $d20 + ${d4?.total ?: 0} d4${penaltyD4?.let { " - penalidade d4 ${it.total}" } ?: ""}${if (windBonus > 0) " (inclui +1d4 do despertar do Vento)" else ""} + ${attr.short} ${sheet.stat(attr)} + bônus ${state.flatBonus + powerBonus + attack.bonus} = $total. ")
+        if (crit) append("Acerto crítico; multiplique os dados de dano conforme a arma. ")
+        append(if (d20 == 1) "Falha crítica." else "Compare o teste com a CA do alvo.")
+        if (damage != null) append("\nDano potencial: ${damage.rolls.joinToString("+")} + ${damage.modifier} = ${damage.total} ${attack.damageType}.")
+        else if (d20 != 1) append("\nExpressão de dano inválida; use formato como 2d6+3.")
     }
 }
+
+private fun FeatureEntry.appliesAutomatically(): Boolean = pvBonus != 0 || pdBonus != 0 || burnoutBonus != 0 || pvPerLevelBonus != 0 || pdPerLevelBonus != 0 || pdPerOddLevelBonus != 0 || caBonus != 0 || usesIntForInventory || attributeModifiers.isNotEmpty() || skillDiceModifiers.isNotEmpty() || skillFlatModifiers.isNotEmpty()

@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.wandererscard.app.domain.CharacterSheet
 import com.wandererscard.app.domain.FeatureEntry
+import com.wandererscard.app.domain.Element
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -68,8 +70,8 @@ fun DashboardScreen(
                         }
                         Text("${sheet.characterClass} · ${sheet.element} · Nível ${sheet.level}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AssistChip(onClick = { onOpen(sheet) }, label = { Text("PV ${sheet.currentPv.coerceAtMost(sheet.maxPv())}/${sheet.maxPv()}") })
-                            AssistChip(onClick = { onOpen(sheet) }, label = { Text("PD ${sheet.currentPd.coerceAtMost(sheet.maxPd())}/${sheet.maxPd()}") })
+                            AssistChip(onClick = { onOpen(sheet) }, label = { Text("PV ${sheet.currentPv}/${sheet.maxPv()}") })
+                            AssistChip(onClick = { onOpen(sheet) }, label = { Text("PD ${sheet.currentPd}/${sheet.maxPd()}") })
                             Spacer(Modifier.weight(1f))
                             TextButton(onClick = { onDelete(sheet) }) { Text("Excluir") }
                         }
@@ -193,13 +195,14 @@ fun playDiceSound(enabled: Boolean) {
 }
 
 @Composable
-fun RulesScreen(target: LibraryTarget?, onAdd: (FeatureEntry, LibraryTarget) -> Unit) {
+fun RulesScreen(target: LibraryTarget?, character: CharacterSheet?, onAdd: (FeatureEntry, LibraryTarget) -> Unit) {
     val context = LocalContext.current
     val pages = remember { loadRuleIndex(context) }
     var query by remember { mutableStateOf("") }
     var selectedPage by remember { mutableIntStateOf(1) }
     var showPageBrowser by remember(target) { mutableStateOf(target == null) }
     var bookPresets by remember(target) { mutableStateOf(emptyList<BookPreset>()) }
+    var selectedCategory by remember(target) { mutableStateOf("Todos") }
     var presetsLoading by remember(target) { mutableStateOf(target != null) }
     var pageBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -231,15 +234,37 @@ fun RulesScreen(target: LibraryTarget?, onAdd: (FeatureEntry, LibraryTarget) -> 
             }
         }
         if (target != null && !showPageBrowser) {
-            val filtered = bookPresets.filter { query.isBlank() || it.name.contains(query, true) || it.group.contains(query, true) || it.description.contains(query, true) }
+            val categories = when (target) {
+                LibraryTarget.POWER -> listOf("Classe", "Caminho", "Origem", "Andarilho", "Elemental")
+                LibraryTarget.ABILITY -> listOf("Elemental")
+                LibraryTarget.COMPLICATION -> BookCatalog.complicationCategories
+            }
+            val filtered = bookPresets.filter { preset ->
+                val domainAllowed = when (target) {
+                    LibraryTarget.POWER -> preset.category != "Elemental" || preset.element.isBlank() || matchesElement(preset.element, character?.element.orEmpty())
+                    LibraryTarget.ABILITY -> preset.element.isBlank() || matchesElement(preset.element, character?.element.orEmpty()) || (character?.awakened == true && Element.fromLabel(character.element) == Element.NATURE)
+                    LibraryTarget.COMPLICATION -> character?.complications?.size?.let { it < 2 } ?: true
+                }
+                domainAllowed && (selectedCategory == "Todos" || preset.category == selectedCategory) &&
+                    (query.isBlank() || preset.name.contains(query, true) || preset.group.contains(query, true) || preset.description.contains(query, true))
+            }
             if (presetsLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else if (filtered.isEmpty()) Text("Nenhum preset encontrado.", modifier = Modifier.padding(14.dp))
+            else if (target == LibraryTarget.COMPLICATION && (character?.complications?.size ?: 0) >= 2) Text("O personagem já atingiu o limite de duas complicações (p. 138).", modifier = Modifier.padding(14.dp))
+            else if (filtered.isEmpty()) Text("Nenhum preset encontrado para este filtro e dom elemental.", modifier = Modifier.padding(14.dp))
             else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 14.dp)) {
+                item(key = "category-filters") {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (listOf("Todos") + categories).forEach { category ->
+                            FilterChip(selected = selectedCategory == category, onClick = { selectedCategory = category }, label = { Text(category) })
+                        }
+                    }
+                }
                 items(filtered, key = { it.id }) { preset ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(preset.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("${preset.group} · p. ${preset.page}${if (preset.cd > 0) " · CD ${preset.cd}" else ""}${if (preset.pdCost > 0) " · ${preset.pdCost} PD" else ""}", color = MaterialTheme.colorScheme.primary)
+                            Text("${preset.category} · ${preset.group} · p. ${preset.page}${if (preset.featureLevel > 0) " · Nível ${preset.featureLevel}" else ""}${if (preset.cd > 0) " · CD ${preset.cd}" else ""}${if (preset.pdCost > 0) " · ${preset.pdCost} PD" else ""}${if (preset.actionCost > 0) " · Custo de ação: ${preset.actionCost} PA" else ""}", color = MaterialTheme.colorScheme.primary)
+                            listOfNotNull(preset.range.takeIf(String::isNotBlank)?.let { "Alcance: $it" }, preset.affectedTargets.takeIf(String::isNotBlank)?.let { "Alvo: $it" }, preset.area.takeIf(String::isNotBlank)?.let { "Área: $it" }, preset.duration.takeIf(String::isNotBlank)?.let { "Duração: $it" }, preset.resistanceTest.takeIf(String::isNotBlank)?.let { "TR: $it" }).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                             Text(preset.description, maxLines = 5, style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                                 TextButton(onClick = { selectedPage = preset.page; showPageBrowser = true }) { Text("Ver página") }
@@ -272,6 +297,16 @@ fun RulesScreen(target: LibraryTarget?, onAdd: (FeatureEntry, LibraryTarget) -> 
             if (target != null) Text("Use ‘Presets individuais’ para adicionar um poder ou habilidade completa à ficha.", style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+private fun matchesElement(entryElement: String, characterElement: String): Boolean {
+    fun normalize(value: String) = when {
+        value.contains("relâmpago", true) || value.contains("eletricidade", true) -> "eletricidade"
+        else -> value.trim().substringBefore('(').lowercase()
+    }
+    if (entryElement.contains("múltiplos", true) || entryElement.contains("todos", true)) return true
+    return entryElement.split(Regex("[,/;]|\\bou\\b|\\be\\b", RegexOption.IGNORE_CASE))
+        .any { normalize(it) == normalize(characterElement) }
 }
 
 private data class RulePage(val page: Int, val text: String, val snippet: String = "")

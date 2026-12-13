@@ -59,6 +59,8 @@ fun awakeningFeature(sheet: CharacterSheet): FeatureEntry? {
         element = element.label,
         source = "Despertar elemental",
         rulePage = rulePage,
+        category = "Elemental",
+        caBonus = if (element == Element.ELECTRICITY) 2 else 0,
         presetId = "awakening:${element.name.lowercase()}"
     )
 }

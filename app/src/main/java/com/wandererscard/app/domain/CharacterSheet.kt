@@ -34,18 +34,45 @@ data class FeatureEntry(
     val pvBonus: Int = 0,
     val pdBonus: Int = 0,
     val burnoutBonus: Int = 0,
-    val presetId: String = ""
+    val presetId: String = "",
+    val category: String = "Personalizado",
+    val range: String = "",
+    val affectedTargets: String = "",
+    val duration: String = "",
+    val resistanceTest: String = "",
+    val area: String = "",
+    val featureLevel: Int = 0,
+    val pvPerLevelBonus: Int = 0,
+    val pdPerLevelBonus: Int = 0,
+    val pdPerOddLevelBonus: Int = 0,
+    val caBonus: Int = 0,
+    val usesIntForInventory: Boolean = false,
+    val attributeModifiers: Map<String, Int> = emptyMap(),
+    val skillDiceModifiers: Map<String, Int> = emptyMap(),
+    val skillFlatModifiers: Map<String, Int> = emptyMap()
 )
 
 data class InventoryEntry(
     val name: String = "",
     val description: String = "",
     val level: Int = 0,
-    val spaces: Int = 1,
-    val weightKg: Double = 0.0,
+    val spaces: Double = 1.0,
     val pvBonus: Int = 0,
     val pdBonus: Int = 0,
-    val burnoutBonus: Int = 0
+    val burnoutBonus: Int = 0,
+    val itemCategory: String = "Personalizado",
+    val priceLunaris: Int = 0,
+    val sourcePage: Int = 0,
+    val baseLevel: Int = level,
+    val equipped: Boolean = false,
+    val specialItem: Boolean = false,
+    val builtInOrange: Boolean = false,
+    val enchantmentIds: List<String> = emptyList(),
+    val caBonus: Int = 0,
+    val caIncludesDom: Boolean = false,
+    val blockRdBonus: Int = 0,
+    val spaceCapacityBonus: Int = 0,
+    val pvPerLevelBonus: Int = 0
 )
 
 data class AttackEntry(
@@ -55,8 +82,7 @@ data class AttackEntry(
     val damageType: String = "Impacto",
     val critOn: Int = 20,
     val critMultiplier: Int = 2,
-    val bonus: Int = 0,
-    val targetCd: Int = 0
+    val bonus: Int = 0
 )
 
 data class CharacterSheet(
@@ -73,6 +99,7 @@ data class CharacterSheet(
     val initialAttributes: Map<String, Int> = defaultAttributes(),
     val currentPv: Int = 0,
     val currentPd: Int = 0,
+    val retainedPd: Int = 0,
     val burnout: Int = 0,
     val awakened: Boolean = false,
     val awakeningPv: Int = 0,
@@ -93,7 +120,11 @@ data class CharacterSheet(
     val objectives: String = "",
     val notes: String = ""
 ) {
-    fun stat(attribute: Attribute): Int = attributes[attribute.name] ?: 0
+    private fun allFeatures(): List<FeatureEntry> = powers + elementalAbilities + complications
+
+    fun stat(attribute: Attribute): Int = (attributes[attribute.name] ?: 0) + allFeatures().sumOf { it.attributeModifiers[attribute.name] ?: 0 }
+    fun skillDiceModifier(skillName: String): Int = allFeatures().sumOf { it.skillDiceModifiers[skillName] ?: 0 }
+    fun skillFlatModifier(skillName: String): Int = allFeatures().sumOf { it.skillFlatModifiers[skillName] ?: 0 }
     // Kept for importing older sheets; PV/PD use the current retroactive attribute value.
     fun initialStat(attribute: Attribute): Int = stat(attribute)
     fun isFire(): Boolean = Element.fromLabel(element) == Element.FIRE
@@ -101,8 +132,18 @@ data class CharacterSheet(
 
     fun maxSpaces(): Int {
         val strength = stat(Attribute.FOR)
-        return if (strength == -1) 3 else max(0, strength * 5 + 5)
+        val base = if (strength == -1) 3 else max(0, strength * 5 + 5)
+        val intelligenceBonus = if (allFeatures().any { it.usesIntForInventory }) stat(Attribute.INT) * 5 else 0
+        return max(0, base + intelligenceBonus + inventory.sumOf { it.spaceCapacityBonus })
     }
+
+    fun armorClass(): Int {
+        val featureBonus = allFeatures().sumOf { it.caBonus }
+        val itemBonus = inventory.filter { it.equipped }.sumOf { it.caBonus + if (it.caIncludesDom) stat(Attribute.DOM) else 0 }
+        return max(0, 10 + stat(Attribute.DES) + featureBonus + itemBonus - if (isOverloaded()) 5 else 0)
+    }
+
+    fun blockRdBonus(): Int = inventory.filter { it.equipped }.sumOf { it.blockRdBonus }
 
     fun itemLimit(level: Int): Int {
         if (level <= 0) return Int.MAX_VALUE
@@ -114,17 +155,18 @@ data class CharacterSheet(
     fun maxPv(): Int {
         val formula = CLASS_FORMULAS[characterClass] ?: CLASS_FORMULAS.getValue("Aventureiro")
         val growth = (level - 1) * (formula.pvPerLevel + stat(Attribute.VIG))
-        val sources = powers.sumOf { it.pvBonus } + elementalAbilities.sumOf { it.pvBonus } +
-            inventory.sumOf { it.pvBonus } + complications.sumOf { it.pvBonus }
+        val sources = allFeatures().sumOf { it.pvBonus + it.pvPerLevelBonus * level } +
+            inventory.sumOf { it.pvBonus + it.pvPerLevelBonus * level }
         return max(1, formula.pvBase + stat(Attribute.VIG) + growth + sources + if (awakened) awakeningPv else 0)
     }
 
     fun maxPd(): Int {
         val formula = CLASS_FORMULAS[characterClass] ?: CLASS_FORMULAS.getValue("Aventureiro")
         val growth = (level - 1) * (formula.pdPerLevel + stat(Attribute.MEN))
-        val sources = powers.sumOf { it.pdBonus } + elementalAbilities.sumOf { it.pdBonus } +
-            inventory.sumOf { it.pdBonus } + complications.sumOf { it.pdBonus }
-        return max(1, formula.pdBase + stat(Attribute.MEN) + growth + sources + if (awakened) awakeningPd else 0)
+        val sources = allFeatures().sumOf { it.pdBonus + it.pdPerLevelBonus * level + it.pdPerOddLevelBonus * ((level + 1) / 2) } +
+            inventory.sumOf { it.pdBonus }
+        val maximumBeforeRetention = max(1, formula.pdBase + stat(Attribute.MEN) + growth + sources + if (awakened) awakeningPd else 0)
+        return (maximumBeforeRetention - retainedPd).coerceAtLeast(0)
     }
 
     fun burnoutTarget(): Int = if (isFire()) 5 else 0

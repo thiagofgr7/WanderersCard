@@ -17,7 +17,7 @@ import com.wandererscard.app.domain.*
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-private val SHEET_SECTIONS = listOf("Atributos", "Perícias", "Poderes", "Elementais", "Itens", "Complicações", "Anotações", "Combate", "Dados")
+private val SHEET_SECTIONS = listOf("Atributos", "Perícias", "Poderes", "Elementais", "Itens", "Complicações", "Combate", "Dados", "Anotações")
 
 @Composable
 fun EditorScreen(sheet: CharacterSheet, animations: Boolean, sound: Boolean, onChange: (CharacterSheet) -> Unit, onExport: () -> Unit,
@@ -35,14 +35,14 @@ fun EditorScreen(sheet: CharacterSheet, animations: Boolean, sound: Boolean, onC
     } }
     LaunchedEffect(result, animations) {
         if (result.isBlank()) { rolling = false; return@LaunchedEffect }
-        val actualD20 = Regex("d20\\s+(\\d+)").find(result)?.groupValues?.getOrNull(1)?.toIntOrNull()
-        if (!animations) { rolling = false; actualD20?.let { diceFace = it }; return@LaunchedEffect }
+        val testTotal = Regex("=\\s*(-?\\d+)").find(result.substringBefore('\n'))?.groupValues?.getOrNull(1)?.toIntOrNull()
+        if (!animations) { rolling = false; testTotal?.let { diceFace = it }; return@LaunchedEffect }
         rolling = true
         repeat(8) {
             diceFace = Random.nextInt(1, 21)
             delay(55)
         }
-        if (actualD20 != null) diceFace = actualD20
+        if (testTotal != null) diceFace = testTotal
         rolling = false
     }
     Column(Modifier.fillMaxSize()) {
@@ -50,30 +50,37 @@ fun EditorScreen(sheet: CharacterSheet, animations: Boolean, sound: Boolean, onC
             SHEET_SECTIONS.forEachIndexed { index, label -> Tab(section == index, { section = index }, text = { Text(label) }) }
         }
         when (section) {
-            0 -> AttributesSection(sheet, onChange, onExport) { photoPicker.launch(arrayOf("image/*")) }
+            0 -> AttributesSection(sheet, onChange, onExport, { photoPicker.launch(arrayOf("image/*")) }) { result = it; playDiceSound(sound) }
             1 -> SkillsSection(sheet, onChange) { result = it; playDiceSound(sound) }
-            2 -> FeatureListSection("Poderes", "Poderes de Classe, Caminho, Andarilho ou Elementais.", sheet.powers,
+            2 -> FeatureListSection("Poderes", "Selecione a categoria para localizar os poderes.", sheet.powers,
                 { dialog = "power"; selectedIndex = -1 }, { onAddFromBook(LibraryTarget.POWER) },
-                { selectedIndex = it; dialog = "power" }, { i -> onChange(sheet.copy(powers = sheet.powers.filterIndexed { index, _ -> index != i })) })
-            3 -> FeatureListSection("Habilidades elementais", "CD, custo em PD, ação, elemento e descrição.", sheet.elementalAbilities,
+                { selectedIndex = it; dialog = "power" }, { i -> onChange(sheet.copy(powers = sheet.powers.filterIndexed { index, _ -> index != i })) },
+                categories = listOf("Classe", "Caminho", "Origem", "Andarilho", "Elemental", "Personalizado"),
+                entryFilter = { it.category != "Elemental" || elementalMatches(it.element, sheet.element) })
+            3 -> FeatureListSection("Habilidades elementais", "Somente habilidades do dom atual aparecem; Natureza desperta pode acessar todas (p. 102).", sheet.elementalAbilities,
                 { dialog = "ability"; selectedIndex = -1 }, { onAddFromBook(LibraryTarget.ABILITY) },
                 { selectedIndex = it; dialog = "ability" }, { i -> onChange(sheet.copy(elementalAbilities = sheet.elementalAbilities.filterIndexed { index, _ -> index != i })) },
-                reduceElementalCost = sheet.awakened)
+                reduceElementalCost = sheet.awakened,
+                categories = listOf("Elemental", "Personalizado"),
+                entryFilter = { it.element.isBlank() || elementalMatches(it.element, sheet.element) || (sheet.awakened && Element.fromLabel(sheet.element) == Element.NATURE) })
             4 -> InventorySection(sheet, onChange, { dialog = "item"; selectedIndex = -1 }, { selectedIndex = it; dialog = "item" },
                 { i -> onChange(sheet.copy(inventory = sheet.inventory.filterIndexed { index, _ -> index != i })) })
             5 -> FeatureListSection("Complicações", "Modificadores estruturados atualizam PV, PD e Burnout.", sheet.complications,
-                { dialog = "complication"; selectedIndex = -1 }, {}, { selectedIndex = it; dialog = "complication" },
-                { i -> onChange(sheet.copy(complications = sheet.complications.filterIndexed { index, _ -> index != i })) }, bookAvailable = false)
-            6 -> NotesSection(sheet, onChange)
-            7 -> CombatSection(sheet, { dialog = "attack"; selectedIndex = -1 }, { selectedIndex = it; dialog = "attack" },
+                { dialog = "complication"; selectedIndex = -1 }, { onAddFromBook(LibraryTarget.COMPLICATION) }, { selectedIndex = it; dialog = "complication" },
+                { i -> onChange(sheet.copy(complications = sheet.complications.filterIndexed { index, _ -> index != i })) },
+                categories = BookCatalog.complicationCategories + "Personalizado", maxEntries = 2)
+            6 -> CombatSection(sheet, { dialog = "attack"; selectedIndex = -1 }, { selectedIndex = it; dialog = "attack" },
                 { i -> onChange(sheet.copy(attacks = sheet.attacks.filterIndexed { index, _ -> index != i })) }) { result = it; playDiceSound(sound) }
-            else -> RollerScreen(animations, sound)
+            7 -> RollerScreen(animations, sound)
+            else -> NotesSection(sheet, onChange)
         }
     }
     when (dialog) {
         "power", "ability", "complication" -> {
             val entries = when (dialog) { "power" -> sheet.powers; "ability" -> sheet.elementalAbilities; else -> sheet.complications }
-            FeatureDialog(when (dialog) { "ability" -> "Habilidade elemental"; "complication" -> "Complicação"; else -> "Poder" }, entries.getOrNull(selectedIndex), { dialog = "" }) { entry ->
+            FeatureDialog(when (dialog) { "ability" -> "Habilidade elemental"; "complication" -> "Complicação"; else -> "Poder" }, entries.getOrNull(selectedIndex), { dialog = "" },
+                categories = when (dialog) { "power" -> listOf("Classe", "Caminho", "Origem", "Andarilho", "Elemental", "Personalizado"); "complication" -> BookCatalog.complicationCategories + "Personalizado"; else -> listOf("Elemental", "Personalizado") }) { entry ->
+                if (dialog == "complication" && selectedIndex < 0 && sheet.complications.size >= 2) { dialog = ""; return@FeatureDialog }
                 val next = when (dialog) {
                     "power" -> if (selectedIndex < 0) sheet.copy(powers = sheet.powers + entry) else sheet.copy(powers = sheet.powers.updated(selectedIndex, entry))
                     "ability" -> if (selectedIndex < 0) sheet.copy(elementalAbilities = sheet.elementalAbilities + entry) else sheet.copy(elementalAbilities = sheet.elementalAbilities.updated(selectedIndex, entry))
@@ -91,14 +98,24 @@ fun EditorScreen(sheet: CharacterSheet, animations: Boolean, sound: Boolean, onC
     }
     if (result.isNotBlank()) AlertDialog(onDismissRequest = { result = "" }, title = { Text("Resultado") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (diceFace > 0) Text(if (rolling) "⚄ $diceFace" else "Dado: $diceFace", style = MaterialTheme.typography.headlineMedium)
+            if (diceFace > 0) Text(if (rolling) "⚄ $diceFace" else "Teste completo: $diceFace", style = MaterialTheme.typography.headlineMedium)
             Text(result)
         }
     }, confirmButton = { TextButton(onClick = { result = "" }) { Text("Fechar") } })
 }
 
+private fun elementalMatches(entryElement: String, characterElement: String): Boolean {
+    fun normalize(value: String) = when {
+        value.contains("relâmpago", true) || value.contains("eletricidade", true) -> "eletricidade"
+        else -> value.trim().substringBefore('(').lowercase()
+    }
+    if (entryElement.contains("múltiplos", true) || entryElement.contains("todos", true)) return true
+    return entryElement.split(Regex("[,/;]|\\bou\\b|\\be\\b", RegexOption.IGNORE_CASE))
+        .any { normalize(it) == normalize(characterElement) }
+}
+
 @Composable
-private fun AttributesSection(sheet: CharacterSheet, onChange: (CharacterSheet) -> Unit, onExport: () -> Unit, onPhoto: () -> Unit) {
+private fun AttributesSection(sheet: CharacterSheet, onChange: (CharacterSheet) -> Unit, onExport: () -> Unit, onPhoto: () -> Unit, onResult: (String) -> Unit) {
     val context = LocalContext.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -109,10 +126,34 @@ private fun AttributesSection(sheet: CharacterSheet, onChange: (CharacterSheet) 
             }
             OutlinedButton(onClick = onPhoto) { Text("Foto") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatusCard("PV", sheet.currentPv, sheet.maxPv(), { onChange(sheet.copy(currentPv = (sheet.currentPv - 1).coerceAtLeast(0))) }, { onChange(sheet.copy(currentPv = (sheet.currentPv + 1).coerceAtMost(sheet.maxPv()))) }, Modifier.weight(1f))
-            StatusCard("PD", sheet.currentPd, sheet.maxPd(), { onChange(sheet.copy(currentPd = (sheet.currentPd - 1).coerceAtLeast(0))) }, { onChange(sheet.copy(currentPd = (sheet.currentPd + 1).coerceAtMost(sheet.maxPd()))) }, Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+            StatusCard("PV", sheet.currentPv, sheet.maxPv(), { onChange(sheet.copy(currentPv = it)) }, Modifier.weight(1f))
+            StatusCard("PD", sheet.currentPd, sheet.maxPd(), { onChange(sheet.copy(currentPd = it)) }, Modifier.weight(1f))
         }
+        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("PD retidos: ${sheet.retainedPd} · Máximo disponível: ${sheet.maxPd()}", fontWeight = FontWeight.SemiBold)
+            Text("Reter reduz o PD atual e o máximo. Liberar recupera o máximo retido, mas não o PD atual (p. 105).", style = MaterialTheme.typography.bodySmall)
+            IntInput("Total de PD retidos", sheet.retainedPd, 0..(sheet.maxPd() + sheet.retainedPd)) { onChange(setRetained(sheet, it)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = { onChange(changeRetained(sheet, -5)) }, enabled = sheet.retainedPd >= 5) { Text("Liberar 5") }
+                OutlinedButton(onClick = { onChange(changeRetained(sheet, -1)) }, enabled = sheet.retainedPd > 0) { Text("Liberar 1") }
+                Button(onClick = { onChange(changeRetained(sheet, 1)) }, enabled = sheet.currentPd > 0 && sheet.maxPd() >= 1) { Text("Reter 1") }
+                Button(onClick = { onChange(changeRetained(sheet, 5)) }, enabled = sheet.currentPd >= 5 && sheet.maxPd() >= 5) { Text("Reter 5") }
+            }
+        } }
+        Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Defesas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("CA ${sheet.armorClass()} · 10 + DES + bônus de equipamentos/poderes (p. 80).")
+            val reflexos = sheet.skills.firstOrNull { it.name == "Reflexos" } ?: SkillState("Reflexos")
+            val fortitude = sheet.skills.firstOrNull { it.name == "Fortitude" } ?: SkillState("Fortitude")
+            Button(onClick = { onResult(rollDefense(sheet, "Reflexos", reflexos, 1)) }, enabled = reflexos.training > 0, modifier = Modifier.fillMaxWidth()) {
+                Text(if (reflexos.training > 0) "Esquivar · CA + teste de Reflexos" else "Esquiva requer Reflexos treinado")
+            }
+            Button(onClick = { onResult(rollDefense(sheet, "Fortitude", fortitude, 0) + "\nRD adicional: ${sheet.blockRdBonus()}") }, enabled = fortitude.training > 0, modifier = Modifier.fillMaxWidth()) {
+                Text(if (fortitude.training > 0) "Bloquear · teste de Fortitude + ${sheet.blockRdBonus()} RD" else "Bloqueio requer Fortitude treinada")
+            }
+            Text("Reações defensivas custam PA e podem ser usadas uma vez por rodada (p. 16).", style = MaterialTheme.typography.bodySmall)
+        } }
         Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Identidade", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             TextInput("Nome", sheet.name, onValue = { onChange(sheet.copy(name = it)) })
@@ -124,13 +165,13 @@ private fun AttributesSection(sheet: CharacterSheet, onChange: (CharacterSheet) 
                         powers = sheet.powers.filterNot { it.presetId.startsWith("awakening:") }
                     )
                     val changed = if (Element.fromLabel(chosen) == Element.WATER) base.registerAwakening() else base
-                    onChange(changed.copy(currentPv = changed.currentPv.coerceAtMost(changed.maxPv()), currentPd = changed.currentPd.coerceAtMost(changed.maxPd())))
+                    onChange(changed)
                 }
             }
             DropdownField("Classe", sheet.characterClass, CLASS_NAMES) { chosen ->
                 if (chosen != sheet.characterClass) {
                     val updated = sheet.copy(characterClass = chosen, classTrail = "", powers = sheet.powers.filterNot { it.presetId.startsWith("trail:") })
-                    onChange(updated.copy(currentPv = updated.currentPv.coerceAtMost(updated.maxPv()), currentPd = updated.currentPd.coerceAtMost(updated.maxPd())))
+                    onChange(updated)
                 }
             }
             val originNames = remember(sheet.origin) { (listOf("—") + BookCatalog.origins.map { it.name } + listOf(sheet.origin).filter { it.isNotBlank() }).distinct() }
@@ -166,15 +207,15 @@ private fun AttributesSection(sheet: CharacterSheet, onChange: (CharacterSheet) 
                     burnout = burnout,
                     powers = sheet.powers.filterNot { it.presetId.startsWith("trail:") } + trailFeatures
                 )
-                onChange(updated.copy(currentPv = updated.currentPv.coerceAtMost(updated.maxPv()), currentPd = updated.currentPd.coerceAtMost(updated.maxPd())))
+                onChange(updated)
             }
         } }
         Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Atributos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Atributos vão de 0 a 6. Vigor e Mente contam retroativamente em todos os níveis.", style = MaterialTheme.typography.bodySmall)
-            Attribute.entries.forEach { attribute -> IntInput(attribute.label, sheet.stat(attribute), 0..6) { value ->
+            Attribute.entries.forEach { attribute -> IntInput("${attribute.label} (efetivo ${sheet.stat(attribute)})", sheet.attributes[attribute.name] ?: 0, 0..6) { value ->
                 val updated = sheet.copy(attributes = sheet.attributes + (attribute.name to value))
-                onChange(updated.copy(currentPv = updated.currentPv.coerceAtMost(updated.maxPv()), currentPd = updated.currentPd.coerceAtMost(updated.maxPd())))
+                onChange(updated)
             } }
         } }
         ElementalAwakeningSection(sheet, onChange)
@@ -202,7 +243,7 @@ private fun ElementalAwakeningSection(sheet: CharacterSheet, onChange: (Characte
     }
     fun changeAwakened(enabled: Boolean, emotion: String = sheet.awakeningEmotion) {
         val updated = if (enabled) sheet.copy(awakeningEmotion = emotion).registerAwakening(emotion) else sheet.removeAwakening()
-        onChange(updated.copy(currentPv = updated.currentPv.coerceAtMost(updated.maxPv()), currentPd = updated.currentPd.coerceAtMost(updated.maxPd())))
+        onChange(updated)
     }
     val domainSkills = sheet.skills.filter { it.name in DOMAIN_SKILLS }
     val electricityReady = sheet.stat(Attribute.DOM) >= 5 && domainSkills.any { it.training >= 4 }
@@ -272,10 +313,40 @@ private fun ElementalAwakeningSection(sheet: CharacterSheet, onChange: (Characte
 }
 
 @Composable
-private fun StatusCard(label: String, value: Int, maximum: Int, onMinus: () -> Unit, onPlus: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier) { Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontWeight = FontWeight.Bold); Text("$value / $maximum", style = MaterialTheme.typography.headlineSmall)
-        Row { TextButton(onClick = onMinus) { Text("−") }; TextButton(onClick = onPlus) { Text("+") } }
+private fun StatusCard(label: String, value: Int, maximum: Int, onValue: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Card(modifier) { Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, fontWeight = FontWeight.Bold); Text("$value / $maximum", style = MaterialTheme.typography.titleLarge)
+        IntInput("Atual", value, 0..999_999, onValue = onValue)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { onValue((value - 5).coerceAtLeast(0)) }) { Text("−5") }
+            TextButton(onClick = { onValue((value - 1).coerceAtLeast(0)) }) { Text("−1") }
+            TextButton(onClick = { onValue(value + 1) }) { Text("+1") }
+            TextButton(onClick = { onValue(value + 5) }) { Text("+5") }
+        }
     } }
+}
+
+private fun changeRetained(sheet: CharacterSheet, delta: Int): CharacterSheet {
+    return setRetained(sheet, sheet.retainedPd + delta)
+}
+
+private fun setRetained(sheet: CharacterSheet, requested: Int): CharacterSheet {
+    val target = requested.coerceIn(0, minOf(sheet.retainedPd + sheet.currentPd, sheet.maxPd() + sheet.retainedPd))
+    val newlyRetained = (target - sheet.retainedPd).coerceAtLeast(0)
+    return sheet.copy(retainedPd = target, currentPd = (sheet.currentPd - newlyRetained).coerceAtLeast(0))
+}
+
+private fun rollDefense(sheet: CharacterSheet, skillName: String, state: SkillState, extraDice: Int): String {
+    val attribute = if (skillName == "Reflexos") Attribute.DES else Attribute.VIG
+    val modifierDice = sheet.skillDiceModifier(skillName)
+    val diceCount = (state.training + state.bonusDice + extraDice + modifierDice.coerceAtLeast(0)).coerceAtLeast(0)
+    val penaltyDiceCount = (-modifierDice).coerceAtLeast(0)
+    val dice = if (diceCount == 0) null else DiceEngine.roll(diceCount, 4)
+    val penaltyDice = if (penaltyDiceCount == 0) null else DiceEngine.roll(penaltyDiceCount, 4)
+    val overloaded = if (skillName == "Reflexos" && sheet.isOverloaded()) 2 else 0
+    val powerBonus = sheet.skillFlatModifier(skillName)
+    val total = (dice?.total ?: 0) - (penaltyDice?.total ?: 0) + sheet.stat(attribute) + state.flatBonus + powerBonus - overloaded
+    val expression = if (skillName == "Reflexos") "Esquiva: CA ${sheet.armorClass()} + teste $total = CA ${sheet.armorClass() + total}" else "Bloqueio: teste $total + RD do equipamento ${sheet.blockRdBonus()} = ${total + sheet.blockRdBonus()} RD adicionada"
+    return "$expression\n${dice?.rolls?.joinToString(" + ") ?: "sem dados"}${penaltyDice?.let { " - penalidade d4 ${it.rolls.joinToString("+")}" } ?: ""} + ${attribute.short} ${sheet.stat(attribute)} + bônus ${state.flatBonus + powerBonus} - sobrecarga $overloaded. Requer treino e não usa d20 (p. 16)."
 }
 

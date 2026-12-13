@@ -1,6 +1,8 @@
 package com.wandererscard.app
 
 import android.content.Context
+import com.wandererscard.app.domain.ALL_SKILLS
+import com.wandererscard.app.domain.Attribute
 import com.wandererscard.app.domain.Element
 import com.wandererscard.app.domain.FeatureEntry
 import org.json.JSONArray
@@ -16,7 +18,24 @@ data class BookPreset(
     val cd: Int = 0,
     val pdCost: Int = 0,
     val actionCost: Int = 0,
-    val target: LibraryTarget
+    val target: LibraryTarget,
+    val category: String = "Personalizado",
+    val range: String = "",
+    val affectedTargets: String = "",
+    val duration: String = "",
+    val resistanceTest: String = "",
+    val area: String = "",
+    val featureLevel: Int = 0,
+    val pvBonus: Int = 0,
+    val pdBonus: Int = 0,
+    val pvPerLevelBonus: Int = 0,
+    val pdPerLevelBonus: Int = 0,
+    val pdPerOddLevelBonus: Int = 0,
+    val caBonus: Int = 0,
+    val usesIntForInventory: Boolean = false,
+    val attributeModifiers: Map<String, Int> = emptyMap(),
+    val skillDiceModifiers: Map<String, Int> = emptyMap(),
+    val skillFlatModifiers: Map<String, Int> = emptyMap()
 ) {
     fun feature() = FeatureEntry(
         name = name,
@@ -27,7 +46,24 @@ data class BookPreset(
         cd = cd,
         pdCost = pdCost,
         actionCost = actionCost,
-        presetId = id
+        presetId = id,
+        category = category,
+        range = range,
+        affectedTargets = affectedTargets,
+        duration = duration,
+        resistanceTest = resistanceTest,
+        area = area,
+        featureLevel = featureLevel,
+        pvBonus = pvBonus,
+        pdBonus = pdBonus,
+        pvPerLevelBonus = pvPerLevelBonus,
+        pdPerLevelBonus = pdPerLevelBonus,
+        pdPerOddLevelBonus = pdPerOddLevelBonus,
+        caBonus = caBonus,
+        usesIntForInventory = usesIntForInventory,
+        attributeModifiers = attributeModifiers,
+        skillDiceModifiers = skillDiceModifiers,
+        skillFlatModifiers = skillFlatModifiers
     )
 }
 
@@ -36,6 +72,52 @@ data class ClassTrailPreset(val name: String, val characterClass: String, val st
 data class PathPreset(val name: String, val stageOne: String, val page: Int)
 
 object BookCatalog {
+    val complicationCategories = listOf("Deficiências", "Condições crônicas", "Traços de personalidade")
+
+    private fun skillPenalty(names: List<String>, dice: Int = -1) = names.associateWith { dice }
+    private fun skillsUsing(attribute: Attribute, dice: Int = -1) = ALL_SKILLS.filter { attribute in it.attributes }.associate { it.name to dice }
+
+    val complicationPresets = listOf(
+        complication("Deficiente Intelectual", "Deficiências", "O personagem tem um tempo de aprendizado muito maior que a média e dificuldade para compreender coisas complicadas. O personagem perde 1 ponto de Inteligência e sofre -1d4 em perícias baseadas nesse atributo.", 138,
+            attributes = mapOf(Attribute.INT.name to -1), skills = skillsUsing(Attribute.INT)),
+        complication("Cegueira total", "Deficiências", "O personagem não enxerga. O personagem fica desprevenido e lento, não pode fazer testes de Percepção para observar e sofre -2d4 em testes de ataque à distância. Você pode anular a condição de lento se usar algo ou alguém para te guiar, como um bastão ou um cão guia. Você fica imune à condição Cego.", 138,
+            skills = skillPenalty(listOf("Arremesso", "Arquearia", "Balística"), -2)),
+        complication("Cegueira parcial", "Deficiências", "O personagem não enxerga muito bem. O personagem fica Desprevenido e sofre -2d4 em testes de Percepção para observar e em testes de ataque à distância.", 138,
+            skills = skillPenalty(listOf("Percepção", "Arremesso", "Arquearia", "Balística"), -2)),
+        complication("Mobilidade limitada", "Deficiências", "O personagem fica lento, vulnerável e sofre -1d4 em testes de Atletismo, Acrobacia, Pilotagem e Reflexos.", 138,
+            skills = skillPenalty(listOf("Atletismo", "Acrobacia", "Pilotagem", "Reflexos"))),
+        complication("Paraplégico", "Deficiências", "O personagem perdeu os movimentos das pernas. O personagem fica imóvel e vulnerável. Caso ele tenha algo para auxiliar sua locomoção (como uma muleta ou cadeira de rodas), a condição de imóvel é substituída por lento.", 138),
+        complication("Frágil", "Deficiências", "O personagem tem um físico frágil. O personagem perde 1 ponto de Vigor e Força e sofre -1d4 em testes baseados nesses atributos. Além disso, tem -5 PV máximo.", 138,
+            pv = -5, attributes = mapOf(Attribute.VIG.name to -1, Attribute.FOR.name to -1),
+            skills = skillsUsing(Attribute.VIG) + skillsUsing(Attribute.FOR)),
+        complication("Deficiente de energia", "Deficiências", "O personagem tem uma produção de energia elemental reduzida. O personagem perde 1 ponto de Dom e sofre -1d4 em testes baseados nesse atributo.", 138,
+            attributes = mapOf(Attribute.DOM.name to -1), skills = skillsUsing(Attribute.DOM)),
+        complication("Pulmão ruim", "Deficiências", "O personagem tem um fôlego péssimo. Sempre que faz um teste baseado em Força perde 1d6 PV. Além disso, você não consegue prender a respiração por um número de rodadas igual a seu Vigor (assim, quando precisa prender a respiração, deve fazer testes de Fortitude a partir da primeira rodada) e sempre que faz uma investida, fica fatigado até o fim da cena.", 138),
+        complication("Abráquio", "Deficiências", "O personagem não tem um dos braços. O personagem não pode empunhar itens de duas mãos, perde 1 ponto de Destreza e sofre -1d4 em testes de Acrobacia, Arquearia, Montagem e Pilotagem. Se o personagem utilizar uma prótese robótica encantada, tem as condições anuladas, mas perde o poder adicional que recebe por conta do defeito.", 139,
+            attributes = mapOf(Attribute.DES.name to -1), skills = skillPenalty(listOf("Acrobacia", "Arquearia", "Montagem", "Pilotagem"))),
+        complication("Surdo", "Deficiências", "O personagem fica com a condição Surdo.", 139),
+        complication("Enxaqueca crônica", "Condições crônicas", "O personagem sofre de dores de cabeça constantemente. O personagem fica frustrado e desprevenido.", 139),
+        complication("Fumante", "Condições crônicas", "O personagem é viciado em tabaco. No início de toda cena, o personagem precisa gastar uma ação para fumar, se não fica enjoado até que fume. Além disso, em cenas de combate, o personagem precisa rolar 1d6 no início de cada rodada; se o resultado for 1, começa a tossir e perde seu turno.", 139),
+        complication("Depressivo", "Condições crônicas", "O personagem não tem vontade de fazer coisas. O personagem perde 2 PD por nível e sofre -1d4 em testes de Vontade.", 138,
+            pdPerLevel = -2, skills = skillPenalty(listOf("Vontade"))),
+        complication("Teimoso", "Traços de personalidade", "O personagem não pode ajudar ou receber ajuda enquanto estiver consciente e sofre -1d4 em perícias sociais.", 138,
+            skills = ALL_SKILLS.filter { Attribute.CAR in it.attributes }.associate { it.name to -1 }),
+        complication("Nostálgico", "Traços de personalidade", "O personagem se prende a visões idealizadas de um passado que nunca ocorreu e se torna presa fácil para manipulação. O personagem perde 1 ponto de Mente e sofre -1d4 em testes de Intuição e Vontade.", 138,
+            attributes = mapOf(Attribute.MEN.name to -1), skills = skillPenalty(listOf("Intuição", "Vontade"))),
+        complication("Rabugento", "Traços de personalidade", "O personagem é difícil de aguentar. O personagem perde 1 ponto de Carisma e sofre -1d4 em testes baseados nesse atributo, com exceção de Intimidação.", 138,
+            attributes = mapOf(Attribute.CAR.name to -1), skills = ALL_SKILLS.filter { Attribute.CAR in it.attributes && it.name != "Intimidação" }.associate { it.name to -1 })
+    )
+
+    private fun complication(
+        name: String, category: String, description: String, page: Int, pv: Int = 0, pdPerLevel: Int = 0,
+        attributes: Map<String, Int> = emptyMap(), skills: Map<String, Int> = emptyMap()
+    ) = BookPreset(
+        id = "complication:${name.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-')}",
+        name = name, description = description, group = "Complicação · $category", page = page,
+        target = LibraryTarget.COMPLICATION, category = category, pvBonus = pv, pdPerLevelBonus = pdPerLevel,
+        attributeModifiers = attributes, skillDiceModifiers = skills
+    )
+
     val origins = """
         Andarilho|Sobrevivência, Fortitude|Calejado|81
         Acadêmico|Conhecimento, Intuição|Dedução Apurada|81
@@ -160,7 +242,7 @@ object BookCatalog {
         val output = mutableListOf<BookPreset>()
         origins.forEach { origin ->
             val feature = originPower(pages, origin)
-            output += BookPreset(feature.presetId, feature.name, feature.description, "Origem: ${origin.name}", origin.page, target = LibraryTarget.POWER)
+            output += preset(feature, "Origem: ${origin.name}", LibraryTarget.POWER)
         }
         classStages.forEach { (characterClass, title, pageNumber) ->
             val feature = stageFeature(pages, pageNumber, title, 1, "Classe: $characterClass", "class:${characterClass.lowercase(Locale.ROOT)}")
@@ -192,6 +274,7 @@ object BookCatalog {
         output += wandererPowers(pages)
         output += classStagesAndTrails(pages)
         output += elementalAbilities(pages)
+        output += complicationPresets
         return output.distinctBy { it.id }
     }
 
@@ -214,7 +297,7 @@ object BookCatalog {
                 val body = text.substring((position + name.length).coerceAtMost(end), end).trim().trimStart(':', '.', ' ')
                 val pageNumber = pageAtCombinedPosition(pages, startPage, endPage, position, "\n")
                 val id = "elemental-power:${element.lowercase(Locale.ROOT)}:${name.lowercase(Locale.ROOT)}"
-                BookPreset(id, name, body, "Poder elemental · $element", pageNumber, element, target = LibraryTarget.POWER)
+                BookPreset(id, name, body, "Poder elemental · $element", pageNumber, element, target = LibraryTarget.POWER, category = "Elemental")
             }
         }
     }
@@ -235,7 +318,25 @@ object BookCatalog {
                 val end = starts.getOrNull(index + 1)?.first ?: text.length
                 val extracted = text.substring((position + name.length).coerceAtMost(end), end).trim().trimStart(':', '.', ' ')
                 val body = if (name == "Golpe Demolidor") extracted.removeSuffix(" Um").trimEnd() else extracted
-                BookPreset("wanderer:${name.lowercase(Locale.ROOT)}", name, body, "Poder de Andarilho", pageNumber, target = LibraryTarget.POWER)
+                val automaticEffects = when (name) {
+                    "Vitalidade reforçada" -> mapOf("pvPerLevelBonus" to 1)
+                    "Mente blindada" -> mapOf("pdPerOddLevelBonus" to 1)
+                    else -> emptyMap()
+                }
+                val skillBonuses = when (name) {
+                    "Vitalidade reforçada" -> mapOf("Fortitude" to 2)
+                    "Mente blindada" -> mapOf("Vontade" to 2)
+                    "Energia otimizada" -> mapOf("Emissão" to 2, "Infusão" to 2, "Revestimento" to 2, "Encantamento" to 2)
+                    else -> emptyMap()
+                }
+                BookPreset(
+                    "wanderer:${name.lowercase(Locale.ROOT)}", name, body, "Poder de Andarilho", pageNumber,
+                    target = LibraryTarget.POWER, category = "Andarilho",
+                    pvPerLevelBonus = automaticEffects["pvPerLevelBonus"] ?: 0,
+                    pdPerOddLevelBonus = automaticEffects["pdPerOddLevelBonus"] ?: 0,
+                    usesIntForInventory = name == "Inventário Otimizado",
+                    skillFlatModifiers = skillBonuses
+                )
             }
         }
         val optimizedEnergyContinuation = page(pages, 134).substringBefore("Diletante").trim()
@@ -263,35 +364,72 @@ object BookCatalog {
     }
 
     private fun elementalAbilities(pages: List<RulePage>): List<BookPreset> {
-        val selected = (106..117).map { pageNumber -> RulePage(pageNumber, page(pages, pageNumber)) }
+        val selected = (106..117).map { pageNumber ->
+            RulePage(pageNumber, page(pages, pageNumber).replace(Regex("\\s+"), " ").trim())
+        }
         val combined = selected.joinToString("\n") { it.text }
         val offsets = selected.mapIndexed { index, p -> p.page to selected.take(index).sumOf { it.text.length + 1 } }.toMap()
-        val header = Regex("(?<name>[\\p{Lu}][\\p{L}\\p{M}0-9 '’\\-–]+?)\\s+(?<mode>EMISSÃO|INFUSÃO|REVESTIMENTO(?:/INFUSÃO|/EMISSÃO)?)\\s+⬥\\s+(?<element>GERAL|FOGO|ÁGUA|ELETRICIDADE|VENTO|NATUREZA(?:\\s*\\([^)]*\\))?|[A-ZÁÉÍÓÚÃÕÂÊÔÇ]+\\s*/\\s*[A-ZÁÉÍÓÚÃÕÂÊÔÇ]+)\\s+⬥\\s+CD\\s+(?<cd>\\d+)\\s+⬥\\s+(?<pd>\\d+)\\s+PD\\s+⬥\\s+NÍVEL\\s+(?<level>\\d+)")
+        val header = Regex("(?<mode>(?:EMISSÃO|INFUSÃO|REVESTIMENTO)(?:\\s*/\\s*(?:EMISSÃO|INFUSÃO|REVESTIMENTO))?)\\s+⬥\\s+(?<element>[^⬥]+?)\\s+⬥\\s+CD\\s+(?<cd>\\d+)\\s+⬥\\s+(?<pd>\\d+)\\s+PD\\s+⬥\\s+NÍVEL\\s+(?<level>\\d+)")
         val starts = header.findAll(combined).mapNotNull { match ->
-            val raw = match.groups["name"]?.value?.trim().orEmpty()
-            val clean = raw.replace(Regex("^(?:Requer\\s+Nível\\s+\\d+\\s+|FOGO\\s+|ÁGUA\\s+|ELETRICIDADE\\s+|VENTO\\s+|NATUREZA\\s+|MÚLTIPLOS\\s+)"), "").trim()
-            val localNameOffset = raw.lastIndexOf(clean).takeIf { it >= 0 } ?: 0
-            val start = match.range.first + localNameOffset
+            val priorText = combined.substring(0, match.range.first)
+            val candidateStart = priorText.lastIndexOf('.') + 1
+            val rawName = combined.substring(candidateStart, match.range.first).trim()
+            val clean = rawName
+                .replace(Regex("^(?:(?:FOGO|ÁGUA|ELETRICIDADE|VENTO|NATUREZA|MÚLTIPLOS|GERAIS)\\s+)+"), "")
+                .replace(Regex("^(?:Requer\\s+Nível\\s+\\d+\\s+)+"), "")
+                .trim()
+            if (clean.isBlank() || clean.length > 80) return@mapNotNull null
+            val start = combined.lastIndexOf(clean, match.range.first).takeIf { it >= candidateStart } ?: return@mapNotNull null
             val pageNumber = offsets.entries.lastOrNull { it.value <= start }?.key ?: 106
-            val elementText = match.groups["element"]?.value.orEmpty().substringBefore(" (").trim()
-            Triple(start, match, Triple(clean, pageNumber, elementText))
-        }.distinctBy { it.first }.sortedBy { it.first }.toList()
-        return starts.mapIndexed { index, (start, match, data) ->
-            val end = starts.getOrNull(index + 1)?.first ?: combined.length
-            val segment = combined.substring(start.coerceAtMost(end), end).trim()
-            val bodyStart = segment.indexOf("Ação:").takeIf { it >= 0 } ?: segment.indexOf("Duração:").takeIf { it >= 0 } ?: 0
-            val mode = match.groups["mode"]?.value.orEmpty()
-            val idPart = data.first.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-')
-            val id = "elemental-ability:$idPart:${data.third.lowercase(Locale.ROOT)}"
-            val action = Regex("Ação:\\s*(\\d+)").find(segment)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+            val elementText = match.groups["element"]?.value.orEmpty().replace(Regex("\\s+"), " ").trim()
+            ParsedAbilityHeader(start, clean, match, pageNumber, elementText)
+        }.distinctBy { it.start }.sortedBy { it.start }.toList()
+        return starts.mapIndexed { index, headerInfo ->
+            val match = headerInfo.match
+            val bodyStart = match.range.last + 1
+            val end = starts.getOrNull(index + 1)?.start ?: combined.length
+            val parsed = parseAbilityMetadata(combined.substring(bodyStart, end).trim())
+            val mode = match.groups["mode"]?.value.orEmpty().replace(Regex("\\s+"), " ").trim()
+            val idPart = headerInfo.name.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-')
+            val elementId = headerInfo.element.substringBefore(" (").lowercase(Locale.ROOT).replace(" ", "-")
             BookPreset(
-                id = id, name = data.first, description = segment.substring(bodyStart).trim(),
-                group = "Habilidade elemental · $mode", page = data.second,
-                element = data.third, cd = match.groups["cd"]?.value?.toIntOrNull() ?: 0,
-                pdCost = match.groups["pd"]?.value?.toIntOrNull() ?: 0, actionCost = action,
-                target = LibraryTarget.ABILITY
+                id = "elemental-ability:$idPart:$elementId", name = headerInfo.name, description = parsed.description,
+                group = "Habilidade elemental · $mode", page = headerInfo.page,
+                element = headerInfo.element, cd = match.groups["cd"]?.value?.toIntOrNull() ?: 0,
+                pdCost = match.groups["pd"]?.value?.toIntOrNull() ?: 0, actionCost = parsed.actionCost,
+                target = LibraryTarget.ABILITY, category = "Elemental", range = parsed.range,
+                affectedTargets = parsed.targets, duration = parsed.duration, resistanceTest = parsed.resistance,
+                area = parsed.area, featureLevel = match.groups["level"]?.value?.toIntOrNull() ?: 0
             )
         }.filter { it.name.isNotBlank() }
+    }
+
+    private data class ParsedAbilityHeader(
+        val start: Int, val name: String, val match: MatchResult, val page: Int, val element: String
+    )
+
+    private data class ParsedAbilityMetadata(
+        val description: String, val actionCost: Int, val range: String, val targets: String,
+        val duration: String, val resistance: String, val area: String
+    )
+
+    private fun parseAbilityMetadata(source: String): ParsedAbilityMetadata {
+        val segment = source.replace(Regex("\\s+"), " ").trim()
+        val action = Regex("Ação:\\s*(\\d+)\\s*PA").find(segment)
+        val range = Regex("Alcance:\\s*(.*?)(?=\\s+(?:Alvo|Área|Duração|TR):|$)").find(segment)
+        val targets = Regex("Alvo:\\s*(.*?)(?=\\s+(?:Área|Duração|TR):|$)").find(segment)
+        val area = Regex("Área:\\s*(.*?)(?=\\s+(?:Duração|TR):|$)").find(segment)
+        val duration = Regex("Duração:\\s*(Instantânea|Cena|Sustentada|Permanente|Retida|\\d+\\s+(?:rodadas?|turnos?|minutos?|horas?|dias?)(?:\\s+por\\s+\\w+)?)").find(segment)
+        val resistance = Regex("TR:\\s*(?:Fortitude|Reflexos|Vontade|Atletismo|Vigor|Dom)(?:\\s+(?:anula|parcial|reduz\\s+à\\s+metade|reduz\\s+pela\\s+metade|evita|sofre\\s+metade))?").find(segment)
+        val metadataEnd = listOfNotNull(action?.range?.last, range?.range?.last, targets?.range?.last, area?.range?.last, duration?.range?.last, resistance?.range?.last).maxOrNull() ?: -1
+        val description = segment.substring((metadataEnd + 1).coerceAtMost(segment.length)).trim().trimStart(':', '.', ' ')
+        fun MatchResult?.valueOrBlank() = this?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        return ParsedAbilityMetadata(
+            description = description,
+            actionCost = action?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0,
+            range = range.valueOrBlank(), targets = targets.valueOrBlank(), duration = duration.valueOrBlank(),
+            resistance = resistance?.value?.substringAfter("TR:")?.trim().orEmpty(), area = area.valueOrBlank()
+        )
     }
 
     private fun stageFeature(pages: List<RulePage>, pageNumber: Int, title: String, stage: Int, group: String, id: String): FeatureEntry =
@@ -303,7 +441,15 @@ object BookCatalog {
         val start = if (markerStart >= 0) markerStart + marker.length else text.indexOf(title).takeIf { it >= 0 } ?: 0
         val nextStage = text.indexOf("Estágio ", start).takeIf { it >= 0 } ?: text.length
         val description = text.substring(start.coerceAtMost(nextStage), nextStage).trim().trimStart(':', '.', ' ')
-        return FeatureEntry(name = title, description = description, source = group, rulePage = pageNumber, presetId = id)
+        val category = when {
+            group.startsWith("Classe:") || group.startsWith("Trilha:") -> "Classe"
+            group.startsWith("Caminho elemental:") -> "Caminho"
+            group.startsWith("Poder elemental") -> "Elemental"
+            group.contains("Andarilho", true) -> "Andarilho"
+            group.startsWith("Origem:") -> "Origem"
+            else -> "Personalizado"
+        }
+        return FeatureEntry(name = title, description = description, source = group, rulePage = pageNumber, presetId = id, category = category)
     }
 
     private fun originPower(pages: List<RulePage>, preset: OriginPreset): FeatureEntry {
@@ -316,13 +462,20 @@ object BookCatalog {
         return FeatureEntry(
             name = preset.power, description = description,
             source = "Origem: ${preset.name}", rulePage = preset.page,
-            presetId = "origin:${preset.name.lowercase(Locale.ROOT)}"
+            presetId = "origin:${preset.name.lowercase(Locale.ROOT)}", category = "Origem",
+            pvPerLevelBonus = if (preset.power == "Calejado") 1 else 0
         )
     }
 
     private fun preset(feature: FeatureEntry, group: String, target: LibraryTarget) = BookPreset(
         feature.presetId, feature.name, feature.description, group, feature.rulePage, feature.element,
-        feature.cd, feature.pdCost, feature.actionCost, target
+        feature.cd, feature.pdCost, feature.actionCost, target,
+        category = feature.category, range = feature.range, affectedTargets = feature.affectedTargets,
+        duration = feature.duration, resistanceTest = feature.resistanceTest, area = feature.area,
+        featureLevel = feature.featureLevel, pvBonus = feature.pvBonus, pdBonus = feature.pdBonus,
+        pvPerLevelBonus = feature.pvPerLevelBonus, pdPerLevelBonus = feature.pdPerLevelBonus, caBonus = feature.caBonus,
+        pdPerOddLevelBonus = feature.pdPerOddLevelBonus, usesIntForInventory = feature.usesIntForInventory,
+        attributeModifiers = feature.attributeModifiers, skillDiceModifiers = feature.skillDiceModifiers, skillFlatModifiers = feature.skillFlatModifiers
     )
 
     private fun pages(context: Context): List<RulePage> {

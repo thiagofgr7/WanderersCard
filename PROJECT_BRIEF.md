@@ -27,8 +27,11 @@ Criar um app Android de fichas automatizadas para o sistema autoral Wanderers RP
 5. Adicionar poderes de classe, caminho, Andarilho e elementais; criar poderes próprios ou selecionar presets individuais do livro, com origem e página preservadas.
 6. Abrir o livro de regras dentro do app, sem abandonar a ficha.
 7. Automatizar testes de perícia e ataques, permitindo editar treinamento, dados d4 de bônus e bônus numérico. Exibir resultado e dano de ataques.
-8. Ficha: Atributos; Perícias; Poderes; Habilidades elementais; Itens; Anotações; Combate; Rolagens customizadas. Inventário mostra limite de itens por nível, limite de espaços, descrição, peso, nível e saldo em Lunaris (L$).
+8. Ficha: Atributos; Perícias; Poderes; Habilidades elementais; Itens; Complicações; Combate; Rolagens customizadas; Anotações ao final. Poderes e complicações têm filtros por categoria. Poderes elementais e habilidades filtram pelo dom; Natureza desperta pode usar habilidades dos demais dons.
 9. Rolagem de dados com animação dinâmica e efeito sonoro configurável.
+10. Inventário com presets de equipamentos e itens encantados do livro, encantamentos verdes/laranjas e artefatos vermelhos como itens especiais separados. O limite usa espaços, não peso.
+11. CA automática, rolagens de Esquiva e Bloqueio, PV/PD atuais editáveis sem limite pelo máximo base, controles ±1/±5 e PDs retidos segundo a duração retida.
+12. Ataques mostram o teste e o dano potencial para comparar com a CA do alvo; tipos de dano têm presets.
 
 ## Direção visual
 
@@ -45,6 +48,7 @@ Adaptar para uso móvel, navegação direta, cartões legíveis e cores elementa
 - Fichas de referência: planilhas em `docs/references/`.
 - Não inferir regras mecânicas a partir de texto narrativo. Registrar a página da fonte junto das fórmulas.
 - Testes e medições de tamanho, RAM, CPU e tempo de resposta devem ser feitos em emulador e depois em um Galaxy A54; não declarar metas cumpridas sem medição.
+- Resultados de A54 relatados pelo usuário podem ser registrados como avaliação qualitativa, sem substituir medições numéricas de memória, CPU, tamanho e latência.
 
 ## Primeira entrega
 
